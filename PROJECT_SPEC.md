@@ -1,6 +1,6 @@
-# Easy-Proxy (formerly AppRoute) — Per-Application Proxy Router
+# EasyRoute (by AJ — formerly Easy-Proxy / AppRoute) — Visual Network Router
 
-> Final product name: **Easy-Proxy**.
+> Final product name: **EasyRoute** *(by AJ; formerly Easy-Proxy / AppRoute)*.
 > A tiny, Proxifier-like desktop tool: the user sees a list of applications, a list of proxy servers, and **draws a line between an app and a proxy**. Only the apps the user connected are forwarded. Everything else is untouched.
 
 ---

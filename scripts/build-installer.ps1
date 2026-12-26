@@ -80,7 +80,7 @@ param(
 
     [string]$ReleaseNotes = "",
 
-    [string]$GithubRepo = "a-javadi/Easy-Proxy"
+    [string]$GithubRepo = "a-javadi/EasyRoute"
 )
 
 Set-StrictMode -Version Latest
@@ -178,11 +178,11 @@ foreach ($requiredPath in @($TauriConfPath, $BundleConfPath, $HooksNshPath)) {
 $tauriConf = (Get-Content -LiteralPath $TauriConfPath -Raw -Encoding UTF8) | ConvertFrom-Json
 $bundleConf = (Get-Content -LiteralPath $BundleConfPath -Raw -Encoding UTF8) | ConvertFrom-Json
 
-if ($tauriConf.productName -ne "Easy-Proxy") {
-    throw "Expected productName 'Easy-Proxy' in $TauriConfPath, found '$($tauriConf.productName)'."
+if ($tauriConf.productName -ne "EasyRoute") {
+    throw "Expected productName 'EasyRoute' in $TauriConfPath, found '$($tauriConf.productName)'."
 }
-if ($tauriConf.mainBinaryName -ne "Easy-Proxy") {
-    throw "Expected mainBinaryName 'Easy-Proxy' in $TauriConfPath, found '$($tauriConf.mainBinaryName)'."
+if ($tauriConf.mainBinaryName -ne "EasyRoute") {
+    throw "Expected mainBinaryName 'EasyRoute' in $TauriConfPath, found '$($tauriConf.mainBinaryName)'."
 }
 if (-not $tauriConf.bundle.active) {
     throw "bundle.active must be true in $TauriConfPath."
@@ -544,7 +544,7 @@ if ($ShouldSign) {
 
     $ManifestObj = [ordered]@{
         version   = [string]$tauriConf.version
-        notes     = if ([string]::IsNullOrWhiteSpace($ReleaseNotes)) { "Easy-Proxy $EffectiveTag" } else { $ReleaseNotes }
+        notes     = if ([string]::IsNullOrWhiteSpace($ReleaseNotes)) { "EasyRoute $EffectiveTag" } else { $ReleaseNotes }
         pub_date  = $PubDate
         platforms = [ordered]@{
             "windows-x86_64" = [ordered]@{

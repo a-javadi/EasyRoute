@@ -31,10 +31,14 @@ use uuid::Uuid;
 
 /// Pinned GitHub Releases manifest URL (`latest.json`, Tauri v2 updater format).
 pub const DEFAULT_UPDATE_MANIFEST_URL: &str =
-    "https://github.com/a-javadi/Easy-Proxy/releases/latest/download/latest.json";
+    "https://github.com/a-javadi/EasyRoute/releases/latest/download/latest.json";
 
 /// Expected path prefix for official release asset downloads on `github.com`.
-pub const EXPECTED_GITHUB_DOWNLOAD_PREFIX: &str = "/a-javadi/Easy-Proxy/releases/download/";
+pub const EXPECTED_GITHUB_DOWNLOAD_PREFIX: &str = "/a-javadi/EasyRoute/releases/download/";
+
+/// Legacy repository path prefix kept allowed so existing `Easy-Proxy` releases
+/// seamlessly bridge across the GitHub rename redirect to `EasyRoute`.
+pub const LEGACY_GITHUB_DOWNLOAD_PREFIX: &str = "/a-javadi/Easy-Proxy/releases/download/";
 
 /// Platform key inside `latest.json` for Windows x64 NSIS installers.
 pub const WINDOWS_X64_PLATFORM: &str = "windows-x86_64";
@@ -53,7 +57,7 @@ const INSTALLER_CONNECT_RESPONSE_TIMEOUT: Duration = Duration::from_secs(60);
 const INSTALLER_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 /// Absolute safety cap for a single installer download (1 hour).
 const INSTALLER_TOTAL_TIMEOUT: Duration = Duration::from_secs(3600);
-const USER_AGENT: &str = concat!("Easy-Proxy-Updater/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("EasyRoute-Updater/", env!("CARGO_PKG_VERSION"));
 
 /// Trusted hosts allowed for GitHub Release downloads and CDN redirects.
 const TRUSTED_REDIRECT_HOSTS: &[&str] = &[
@@ -247,7 +251,8 @@ pub fn verify_installer_signature_for_version(
 }
 
 /// Validates that an initial download URL from `latest.json` strictly points to an HTTPS
-/// `.exe` asset under `https://github.com/a-javadi/Easy-Proxy/releases/download/...`.
+/// `.exe` asset under `https://github.com/a-javadi/EasyRoute/releases/download/...`
+/// (or the legacy redirected `a-javadi/Easy-Proxy` repository prefix).
 pub fn validate_initial_download_url(raw_url: &str) -> Result<Url, UpdateError> {
     let parsed = Url::parse(raw_url.trim())
         .map_err(|e| UpdateError::UntrustedUrl(format!("invalid URL: {e}")))?;
@@ -271,12 +276,11 @@ pub fn validate_initial_download_url(raw_url: &str) -> Result<Url, UpdateError> 
         )));
     }
     let path = parsed.path();
-    if !path.starts_with(EXPECTED_GITHUB_DOWNLOAD_PREFIX)
-        || path.contains("..")
-        || !path.to_ascii_lowercase().ends_with(".exe")
-    {
+    let allowed_prefix = path.starts_with(EXPECTED_GITHUB_DOWNLOAD_PREFIX)
+        || path.starts_with(LEGACY_GITHUB_DOWNLOAD_PREFIX);
+    if !allowed_prefix || path.contains("..") || !path.to_ascii_lowercase().ends_with(".exe") {
         return Err(UpdateError::UntrustedUrl(format!(
-            "path `{path}` is outside official Easy-Proxy release assets"
+            "path `{path}` is outside official EasyRoute release assets"
         )));
     }
     Ok(parsed)
@@ -953,16 +957,18 @@ mod tests {
 
     #[test]
     fn download_url_allowlist_enforces_https_and_repo_prefix() {
-        let good = "https://github.com/a-javadi/Easy-Proxy/releases/download/v0.2.0/Easy-Proxy_0.2.0_x64-setup.exe";
-        assert!(validate_initial_download_url(good).is_ok());
+        let good_new = "https://github.com/a-javadi/EasyRoute/releases/download/v0.6.0/EasyRoute_0.6.0_x64-setup.exe";
+        let good_legacy = "https://github.com/a-javadi/Easy-Proxy/releases/download/v0.5.1/EasyRoute_0.5.1_x64-setup.exe";
+        assert!(validate_initial_download_url(good_new).is_ok());
+        assert!(validate_initial_download_url(good_legacy).is_ok());
 
         for bad in [
-            "http://github.com/a-javadi/Easy-Proxy/releases/download/v0.2.0/Easy-Proxy_0.2.0_x64-setup.exe",
-            "https://evil.example.com/a-javadi/Easy-Proxy/releases/download/v0.2.0/setup.exe",
-            "https://github.com/other-user/Easy-Proxy/releases/download/v0.2.0/setup.exe",
-            "https://github.com/a-javadi/Easy-Proxy/releases/download/v0.2.0/../../evil.exe",
-            "https://github.com/a-javadi/Easy-Proxy/releases/download/v0.2.0/script.bat",
-            "https://user:pass@github.com/a-javadi/Easy-Proxy/releases/download/v0.2.0/setup.exe",
+            "http://github.com/a-javadi/EasyRoute/releases/download/v0.6.0/EasyRoute_0.6.0_x64-setup.exe",
+            "https://evil.example.com/a-javadi/EasyRoute/releases/download/v0.6.0/setup.exe",
+            "https://github.com/other-user/EasyRoute/releases/download/v0.6.0/setup.exe",
+            "https://github.com/a-javadi/EasyRoute/releases/download/v0.6.0/../../evil.exe",
+            "https://github.com/a-javadi/EasyRoute/releases/download/v0.6.0/script.bat",
+            "https://user:pass@github.com/a-javadi/EasyRoute/releases/download/v0.6.0/setup.exe",
         ] {
             assert!(
                 validate_initial_download_url(bad).is_err(),

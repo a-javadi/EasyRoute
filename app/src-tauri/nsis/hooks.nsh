@@ -1,4 +1,7 @@
-; Easy-Proxy custom NSIS installer/uninstaller hooks for Tauri v2.
+; EasyRoute (by AJ) custom NSIS installer/uninstaller hooks for Tauri v2.
+;
+; Internal OS identifiers (EasyProxyService, HKLM\Software\Easy-Proxy, easy-proxy-service.exe,
+; %APPDATA%\Easy-Proxy) are intentionally retained for seamless zero-breakage upgrades.
 ;
 ; Included by Tauri's generated installer.nsi via `bundle.windows.nsis.installerHooks`.
 ; Macro bodies expand inside `Section Install` / `Section Uninstall`, after
@@ -6,23 +9,23 @@
 ; are defined.
 
 !macro NSIS_HOOK_PREINSTALL
-  ; During an in-place upgrade/reinstall, stop EasyProxyService, any running Easy-Proxy
-  ; binaries, and unload the WinDivert kernel driver so binaries are not file-locked.
-  ${If} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
-  ${OrIf} ${FileExists} "$INSTDIR\easy-proxy-service.exe"
-    DetailPrint "Stopping existing ${PRODUCTNAME} service, instances, and WinDivert driver..."
-    nsExec::ExecToLog '"$SYSDIR\sc.exe" stop EasyProxyService'
-    Pop $0
-    Sleep 1000
-    nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /F /IM "easy-proxy-service.exe"'
-    Pop $0
-    nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /F /IM "${MAINBINARYNAME}.exe"'
-    Pop $0
-    Sleep 1000
-    nsExec::ExecToLog '"$SYSDIR\sc.exe" stop WinDivert'
-    Pop $0
-    Sleep 1000
-  ${EndIf}
+  ; During an in-place upgrade/reinstall (including from legacy Easy-Proxy installs),
+  ; stop EasyProxyService, any running EasyRoute/Easy-Proxy binaries, and unload WinDivert
+  ; so binaries are not file-locked.
+  DetailPrint "Stopping existing ${PRODUCTNAME} service, instances, and WinDivert driver..."
+  nsExec::ExecToLog '"$SYSDIR\sc.exe" stop EasyProxyService'
+  Pop $0
+  Sleep 1000
+  nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /F /IM "easy-proxy-service.exe"'
+  Pop $0
+  nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /F /IM "${MAINBINARYNAME}.exe"'
+  Pop $0
+  nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /F /IM "Easy-Proxy.exe"'
+  Pop $0
+  Sleep 1000
+  nsExec::ExecToLog '"$SYSDIR\sc.exe" stop WinDivert'
+  Pop $0
+  Sleep 1000
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
@@ -61,13 +64,13 @@
   nsExec::ExecToLog '"$SYSDIR\sc.exe" query EasyProxyService'
   Pop $0
   ${If} $0 = 0
-    nsExec::ExecToLog '"$SYSDIR\sc.exe" config EasyProxyService binPath= "\"$INSTDIR\easy-proxy-service.exe\" --service" start= auto DisplayName= "Easy-Proxy Service"'
+    nsExec::ExecToLog '"$SYSDIR\sc.exe" config EasyProxyService binPath= "\"$INSTDIR\easy-proxy-service.exe\" --service" start= auto DisplayName= "EasyRoute Service"'
     Pop $0
   ${Else}
-    nsExec::ExecToLog '"$SYSDIR\sc.exe" create EasyProxyService binPath= "\"$INSTDIR\easy-proxy-service.exe\" --service" start= auto DisplayName= "Easy-Proxy Service"'
+    nsExec::ExecToLog '"$SYSDIR\sc.exe" create EasyProxyService binPath= "\"$INSTDIR\easy-proxy-service.exe\" --service" start= auto DisplayName= "EasyRoute Service"'
     Pop $0
   ${EndIf}
-  nsExec::ExecToLog '"$SYSDIR\sc.exe" description EasyProxyService "Per-application outbound TCP proxy router service for Easy-Proxy."'
+  nsExec::ExecToLog '"$SYSDIR\sc.exe" description EasyProxyService "Per-application outbound network and proxy router service for EasyRoute (by AJ)."'
   Pop $0
   nsExec::ExecToLog '"$SYSDIR\sc.exe" failure EasyProxyService reset= 86400 actions= restart/5000/restart/5000/restart/10000'
   Pop $0

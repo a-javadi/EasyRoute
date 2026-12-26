@@ -44,7 +44,7 @@ export function HotspotDialog({ open, onClose }: HotspotDialogProps) {
     setErrorMsg(null);
     const hs = config?.hotspot;
     setSourceAdapterId(hs?.source_adapter_id ?? hotspotStatus?.source_adapter_id ?? '');
-    setSsid(hs?.ssid ?? hotspotStatus?.ssid ?? 'Easy-Proxy-AP');
+    setSsid(hs?.ssid ?? hotspotStatus?.ssid ?? 'EasyRoute-AP');
     setPassphrase('');
     setBand(hs?.band ?? hotspotStatus?.band ?? 'auto');
     setProxyTarget(hs?.proxy_target ?? { type: 'direct' });
@@ -203,7 +203,7 @@ export function HotspotDialog({ open, onClose }: HotspotDialogProps) {
               maxLength={32}
               value={ssid}
               onChange={(e) => setSsid(e.target.value)}
-              placeholder="Easy-Proxy-AP"
+              placeholder="EasyRoute-AP"
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
           </div>

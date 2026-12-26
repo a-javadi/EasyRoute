@@ -1,7 +1,10 @@
-# Easy-Proxy — Per-Application Proxy Router
+# EasyRoute — Visual Network Router by AJ
 
-> Per-application outbound TCP proxy router for Windows 10/11 (x64) built in Rust.
+> *(Formerly **Easy-Proxy** / AppRoute)*  
+> Visual per-application network & proxy router for Windows 10/11 (x64) built in Rust — proxy chains, multi-NIC binding, Mobile Hotspot sharing & forwarding, DNS control, child process trees, and Loop Guard.  
 > **No TUN / virtual adapter. No system-wide proxy. No routing-table changes.**
+
+*(Internal OS service/pipe/config identifiers — `EasyProxyService`, `easy-proxy-service.exe`, and `%APPDATA%\Easy-Proxy` — are intentionally retained for seamless zero-breakage upgrades from `Easy-Proxy`.)*
 
 ---
 
@@ -44,7 +47,7 @@
 
 ## Windows Installer (NSIS)
 
-To package Easy-Proxy into a per-machine Windows installer (`Easy-Proxy_<version>_x64-setup.exe`) using Tauri v2 + NSIS:
+To package EasyRoute into a per-machine Windows installer (`EasyRoute_<version>_x64-setup.exe`) using Tauri v2 + NSIS:
 
 1. Extract official signed WinDivert 2.2.2 to `third_party\windivert\WinDivert-2.2.2-A\` (see [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)).
 2. Run the build script from PowerShell:
@@ -53,11 +56,11 @@ To package Easy-Proxy into a per-machine Windows installer (`Easy-Proxy_<version
 # Validate config, NSIS hooks, WinDivert staging, and cargo checks without building the setup .exe
 powershell -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1 -DryRun
 
-# Build frontend, easy-proxy-service.exe, Easy-Proxy.exe, and NSIS installer
+# Build frontend, easy-proxy-service.exe, EasyRoute.exe, and NSIS installer
 powershell -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1
 ```
 
-The installer installs `Easy-Proxy.exe` (non-elevated `asInvoker`), `easy-proxy-service.exe`, official unmodified signed `WinDivert.dll` + `WinDivert64.sys`, and `WinDivert-LICENSE.txt` into `C:\Program Files\Easy-Proxy\`. It records `HKLM\Software\Easy-Proxy\AllowedUserSid`, registers and starts the `EasyProxyService` Windows Service, and creates one static program-scoped Windows Defender Firewall inbound TCP allow rule (`"Easy-Proxy Local Relay"`) for `easy-proxy-service.exe`. See [docs/INSTALLER.md](docs/INSTALLER.md) and [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) for full details.
+The installer installs `EasyRoute.exe` (non-elevated `asInvoker`), `easy-proxy-service.exe`, official unmodified signed `WinDivert.dll` + `WinDivert64.sys`, and `WinDivert-LICENSE.txt` into `C:\Program Files\EasyRoute\`. It records `HKLM\Software\Easy-Proxy\AllowedUserSid`, registers and starts the `EasyProxyService` Windows Service (DisplayName: `EasyRoute Service`), and creates one static program-scoped Windows Defender Firewall inbound TCP allow rule (`"Easy-Proxy Local Relay"`) for `easy-proxy-service.exe`. See [docs/INSTALLER.md](docs/INSTALLER.md) and [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) for full details.
 
 ---
 
@@ -81,7 +84,7 @@ cargo build --release -p approute-app
 .\target\release\approute-app.exe
 ```
 
-> **Executable naming:** Direct `cargo build --release -p approute-app` outputs `target\release\approute-app.exe`, whereas Tauri bundling (`.\scripts\build-installer.ps1`) applies `mainBinaryName: "Easy-Proxy"` from [app/src-tauri/tauri.conf.json](app/src-tauri/tauri.conf.json) to produce `Easy-Proxy.exe` alongside `easy-proxy-service.exe` and `Easy-Proxy_<version>_x64-setup.exe`.
+> **Executable naming:** Direct `cargo build --release -p approute-app` outputs `target\release\approute-app.exe`, whereas Tauri bundling (`.\scripts\build-installer.ps1`) applies `mainBinaryName: "EasyRoute"` from [app/src-tauri/tauri.conf.json](app/src-tauri/tauri.conf.json) to produce `EasyRoute.exe` alongside `easy-proxy-service.exe` and `EasyRoute_<version>_x64-setup.exe`.
 
 Configuration is saved atomically to `%APPDATA%\Easy-Proxy\config\config.json` (with `.bak` recovery). Proxy passwords are stored **only** in Windows Credential Manager and never written to `config.json`.
 

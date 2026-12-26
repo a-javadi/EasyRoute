@@ -205,7 +205,7 @@ export const api = {
       return {
         supported: true,
         active: false,
-        ssid: 'Easy-Proxy-AP',
+        ssid: 'EasyRoute-AP',
         band: 'auto',
         adapter_id: null,
         adapter_name: null,
@@ -241,7 +241,7 @@ export const api = {
       return {
         supported: true,
         active: true,
-        ssid: config.ssid ?? 'Easy-Proxy-AP',
+        ssid: config.ssid ?? 'EasyRoute-AP',
         band: config.band,
         adapter_id: '{PREVIEW-AP-01}',
         adapter_name: 'Local Area Connection* 10',
@@ -262,7 +262,7 @@ export const api = {
       return {
         supported: true,
         active: false,
-        ssid: 'Easy-Proxy-AP',
+        ssid: 'EasyRoute-AP',
         band: 'auto',
         adapter_id: null,
         adapter_name: null,

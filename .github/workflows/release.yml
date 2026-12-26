@@ -1,4 +1,4 @@
-name: Release Easy-Proxy (Windows x64)
+name: Release EasyRoute (Windows x64)
 
 on:
   push:
@@ -65,7 +65,7 @@ jobs:
 
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Releasing Easy-Proxy $tag (v$version)"
+          Write-Host "Releasing EasyRoute $tag (v$version)"
 
       - name: Setup Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -137,6 +137,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           INPUT_RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
+          # Keep legacy a-javadi/Easy-Proxy URL prefix in latest.json so existing v0.5.0
+          # clients (which only allow that prefix) upgrade seamlessly via GitHub's redirect,
+          # while EasyRoute clients accept both prefixes.
           $argsList = @(
             "-NoProfile",
             "-ExecutionPolicy", "Bypass",
@@ -144,7 +147,7 @@ jobs:
             "-Sign",
             "-SkipFrontendInstall",
             "-ReleaseTag", "${{ steps.meta.outputs.tag }}",
-            "-GithubRepo", "${{ github.repository }}"
+            "-GithubRepo", "a-javadi/Easy-Proxy"
           )
           if (-not [string]::IsNullOrWhiteSpace($env:INPUT_RELEASE_NOTES)) {
             $argsList += @("-ReleaseNotes", $env:INPUT_RELEASE_NOTES)
@@ -158,7 +161,7 @@ jobs:
           $rel = Join-Path $targetDir "release"
           Get-ChildItem -LiteralPath $rel -Filter *.exe | ForEach-Object { Write-Host "built: $($_.Name)" }
           $service = Join-Path $rel "easy-proxy-service.exe"
-          $gui = @("Easy-Proxy.exe", "approute-app.exe") | ForEach-Object { Join-Path $rel $_ } | Where-Object { Test-Path -LiteralPath $_ }
+          $gui = @("EasyRoute.exe", "Easy-Proxy.exe", "approute-app.exe") | ForEach-Object { Join-Path $rel $_ } | Where-Object { Test-Path -LiteralPath $_ }
           if (-not $gui) { throw "GUI executable not found in $rel" }
           $bins = @($service) + @($gui)
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/check-pe-imports.ps1 @bins
@@ -168,10 +171,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          name: Easy-Proxy ${{ steps.meta.outputs.tag }}
+          name: EasyRoute ${{ steps.meta.outputs.tag }}
           generate_release_notes: true
           files: |
-            target/release/bundle/nsis/Easy-Proxy_${{ steps.meta.outputs.version }}_x64-setup.exe
-            target/release/bundle/nsis/Easy-Proxy_${{ steps.meta.outputs.version }}_x64-setup.exe.sig
+            target/release/bundle/nsis/EasyRoute_${{ steps.meta.outputs.version }}_x64-setup.exe
+            target/release/bundle/nsis/EasyRoute_${{ steps.meta.outputs.version }}_x64-setup.exe.sig
             target/release/bundle/nsis/latest.json
             target/release/bundle/nsis/SHA256SUMS.txt

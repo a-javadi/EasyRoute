@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "Easy-Proxy",
-    "subtitle": "مسیریابی پراکسی به تفکیک برنامه"
+    "name": "EasyRoute",
+    "subtitle": "مسیریاب بصری شبکه · AJ"
   },
   "status": {
     "stopped": "متوقف",
@@ -9,9 +9,9 @@
     "running": "فعال",
     "error": "خطا",
     "serviceMode": "حالت سرویس",
-    "serviceModeTooltip": "متصل به سرویس پس‌زمینه ویندوز Easy-Proxy (رابط کاربری بدون دسترسی مدیر)",
+    "serviceModeTooltip": "متصل به سرویس پس‌زمینه ویندوز EasyRoute (رابط کاربری بدون دسترسی مدیر)",
     "helperMode": "حالت کمکی",
-    "helperModeTooltip": "متصل به پردازش کمکی ویژه Easy-Proxy (رابط کاربری بدون دسترسی مدیر)"
+    "helperModeTooltip": "متصل به پردازش کمکی ویژه EasyRoute (رابط کاربری بدون دسترسی مدیر)"
   },
   "actions": {
     "start": "شروع",
@@ -199,7 +199,7 @@
     "inheritedLabel": "ارث‌بری"
   },
   "stopConfirm": {
-    "title": "توقف موتور Easy-Proxy؟",
+    "title": "توقف موتور EasyRoute؟",
     "message": "اتصال‌های فعالِ عبوری از پراکسی ریست می‌شوند. اتصال‌های جدید بلافاصله به‌صورت مستقیم برقرار خواهند شد."
   },
   "settings": {
@@ -217,8 +217,8 @@
     "themeSystem": "پیش‌فرض سیستم",
     "themeLight": "روشن",
     "themeDark": "تیره",
-    "autostartWithWindows": "اجرای خودکار Easy-Proxy هنگام بالا آمدن ویندوز",
-    "autostartAdminHint": "برنامه Easy-Proxy هنگام ورود به ویندوز برای حساب کاربری شما بدون پنجره UAC به‌صورت خودکار اجرا می‌شود.",
+    "autostartWithWindows": "اجرای خودکار EasyRoute هنگام بالا آمدن ویندوز",
+    "autostartAdminHint": "برنامه EasyRoute هنگام ورود به ویندوز برای حساب کاربری شما بدون پنجره UAC به‌صورت خودکار اجرا می‌شود.",
     "startOnLaunch": "شروع خودکار موتور هنگام باز شدن برنامه",
     "minimizeToTray": "هنگام بستن پنجره، برنامه در سینی سیستم (System Tray) کوچک شود",
     "autoCheckUpdates": "بررسی خودکار آپدیت‌ها از گیت‌هاب هنگام باز شدن برنامه",
@@ -247,22 +247,22 @@
     "importSuccess": "تنظیمات با موفقیت وارد شد. در صورت نیاز رمز پراکسی‌ها را دوباره وارد کنید.",
     "configPath": "مسیر فایل تنظیمات",
     "logsDir": "پوشه لاگ‌ها",
-    "udpNotice": "توجه: Easy-Proxy فقط ترافیک خروجی TCP را مسیریابی می‌کند. ترافیک UDP/DNS پراکسی نمی‌شود (مسدودسازی QUIC جلوی نشت مرورگرها را می‌گیرد)."
+    "udpNotice": "توجه: EasyRoute فقط ترافیک خروجی TCP را مسیریابی می‌کند. ترافیک UDP/DNS پراکسی نمی‌شود (مسدودسازی QUIC جلوی نشت مرورگرها را می‌گیرد)."
   },
   "banners": {
     "notElevatedTitle": "نیاز به دسترسی مدیر سیستم (Administrator)",
-    "notElevatedBody": "برای بارگذاری درایور WinDivert و هدایت ترافیک برنامه‌ها، Easy-Proxy باید با دسترسی Administrator اجرا شود.",
+    "notElevatedBody": "برای بارگذاری درایور WinDivert و هدایت ترافیک برنامه‌ها، EasyRoute باید با دسترسی Administrator اجرا شود.",
     "serviceDisconnectedTitle": "سرویس ویژه فعال نیست",
-    "serviceDisconnectedBody": "برای هدایت ترافیک برنامه‌ها بدون اجرای رابط کاربری با دسترسی مدیر، سرویس پس‌زمینه یا کمکی Easy-Proxy را راه‌اندازی کنید.",
+    "serviceDisconnectedBody": "برای هدایت ترافیک برنامه‌ها بدون اجرای رابط کاربری با دسترسی مدیر، سرویس پس‌زمینه یا کمکی EasyRoute را راه‌اندازی کنید.",
     "driverFailedTitle": "درایور شبکه بارگذاری نشد",
     "driverFailedBody": "اجرای WinDivert با خطا مواجه شد. موارد زیر را بررسی کنید یا پوشه لاگ‌ها را ببینید:",
     "driverHintAntivirus": "ممکن است آنتی‌ویروس یا نرم‌افزار امنیتی فایل WinDivert64.sys را مسدود کرده باشد؛ در صورت نیاز استثنا اضافه کنید.",
-    "driverHintFiles": "مطمئن شوید فایل‌های WinDivert.dll و WinDivert64.sys کنار فایل اجرایی Easy-Proxy قرار دارند.",
+    "driverHintFiles": "مطمئن شوید فایل‌های WinDivert.dll و WinDivert64.sys کنار فایل اجرایی EasyRoute قرار دارند.",
     "driverHintOs": "سازگاری ویندوز ۱۰/۱۱ ۶۴بیتی و تنظیمات Memory Integrity (HVCI) را بررسی کنید.",
     "firewallTitle": "احتمال مسدودسازی توسط فایروال ویندوز",
-    "firewallBody": "در Windows Defender Firewall دسترسی ورودی TCP را برای Easy-Proxy مجاز کنید تا ترافیک ریدایرکت‌شده محلی مسدود نشود.",
+    "firewallBody": "در Windows Defender Firewall دسترسی ورودی TCP را برای EasyRoute مجاز کنید تا ترافیک ریدایرکت‌شده محلی مسدود نشود.",
     "firewallAllowedTitle": "قانون فایروال ویندوز اضافه شد",
-    "firewallAllowedBody": "دسترسی ورودی TCP برای رله محلی Easy-Proxy در فایروال ویندوز مجاز شد.",
+    "firewallAllowedBody": "دسترسی ورودی TCP برای رله محلی EasyRoute در فایروال ویندوز مجاز شد.",
     "watchdogTitle": "مکانیزم ایمنی (Watchdog) فعال شد",
     "watchdogBody": "پردازش بسته‌ها دچار مکث شد و موتور برای جلوگیری از قطع اینترنت سیستم به‌طور ایمن متوقف شد.",
     "configRecovered": "فایل تنظیمات به‌طور خودکار از نسخه پشتیبان (.bak) بازیابی شد.",
@@ -286,23 +286,23 @@
     "UNSUPPORTED_OS": "این قابلیت فقط در سیستم‌عامل ویندوز پشتیبانی می‌شود.",
     "AUTOSTART_FAILED": "بروزرسانی وظیفه اجرای خودکار ویندوز با خطا مواجه شد.",
     "FIREWALL_RULE_FAILED": "افزودن قانون فایروال ویندوز ناموفق بود. از اجرای برنامه با دسترسی Administrator مطمئن شوید.",
-    "INVALID_CONFIG_FILE": "فایل انتخاب‌شده یک تنظیمات معتبر Easy-Proxy نیست.",
-    "UNSUPPORTED_CONFIG_VERSION": "نسخه فایل تنظیمات توسط این نسخه از Easy-Proxy پشتیبانی نمی‌شود.",
+    "INVALID_CONFIG_FILE": "فایل انتخاب‌شده یک تنظیمات معتبر EasyRoute نیست.",
+    "UNSUPPORTED_CONFIG_VERSION": "نسخه فایل تنظیمات توسط این نسخه از EasyRoute پشتیبانی نمی‌شود.",
     "CONFIG_IMPORT_FAILED": "ورود فایل تنظیمات انتخاب‌شده با خطا مواجه شد.",
     "CONFIG_EXPORT_FAILED": "ذخیره فایل خروجی تنظیمات با خطا مواجه شد.",
     "INVALID_EXE_PATH": "مسیر فایل اجرایی انتخاب‌شده معتبر نیست.",
     "PROCESS_LIST_FAILED": "دریافت فهرست پردازش‌های در حال اجرای ویندوز ناموفق بود.",
     "ICON_EXTRACT_FAILED": "استخراج آیکون برنامه ناموفق بود.",
     "DIALOG_CANCELLED": "انتخاب فایل لغو شد.",
-    "RELAUNCH_FAILED": "اجرای مجدد Easy-Proxy با دسترسی Administrator ناموفق بود.",
-    "IMPORT_CONFIG_INVALID": "فایل انتخاب‌شده یک تنظیمات معتبر Easy-Proxy نیست.",
+    "RELAUNCH_FAILED": "اجرای مجدد EasyRoute با دسترسی Administrator ناموفق بود.",
+    "IMPORT_CONFIG_INVALID": "فایل انتخاب‌شده یک تنظیمات معتبر EasyRoute نیست.",
     "OPEN_LOGS_FAILED": "باز کردن پوشه لاگ‌ها با خطا مواجه شد.",
     "APP_NOT_FOUND": "برنامه والد انتخاب‌شده پیدا نشد.",
     "PROXY_NOT_FOUND": "پراکسی مقصد انتخاب‌شده پیدا نشد.",
     "CHILD_RULE_NOT_FOUND": "قانون استثنای فرزند انتخاب‌شده پیدا نشد.",
     "SERVICE_BINARY_NOT_FOUND": "فایل easy-proxy-service.exe در کنار برنامه پیدا نشد.",
     "SERVICE_CONNECT_TIMEOUT": "زمان انتظار برای اتصال به سرویس ویژه به پایان رسید.",
-    "SERVICE_START_FAILED": "راه‌اندازی سرویس ویژه Easy-Proxy ناموفق بود.",
+    "SERVICE_START_FAILED": "راه‌اندازی سرویس ویژه EasyRoute ناموفق بود.",
     "SERVICE_TIMEOUT": "پاسخ سرویس ویژه بیش از حد طول کشید.",
     "PIPE_DISCONNECTED": "ارتباط با سرویس ویژه قطع شد.",
     "PROTOCOL_ERROR": "پاسخ نامعتبر از سرویس ویژه دریافت شد.",
@@ -310,14 +310,14 @@
     "UPDATE_DOWNLOAD_FAILED": "دانلود فایل آپدیت ناموفق بود: {{message}}",
     "UPDATE_SIGNATURE_INVALID": "تایید امضای دیجیتال فایل آپدیت رد شد. فایل به دلایل امنیتی نصب نشد.",
     "UPDATE_UNTRUSTED_URL": "آدرس دانلود آپدیت معتبر نیست و خارج از ریلیز رسمی گیت‌هاب است.",
-    "UPDATE_ALREADY_LATEST": "شما در حال حاضر از آخرین نسخه Easy-Proxy استفاده می‌کنید.",
+    "UPDATE_ALREADY_LATEST": "شما در حال حاضر از آخرین نسخه EasyRoute استفاده می‌کنید.",
     "UPDATE_STAGE_FAILED": "آماده‌سازی فایل تاییدشده آپدیت ناموفق بود: {{message}}",
     "UPDATE_INSTALL_FAILED": "اجرای نصاب آپدیت ناموفق بود: {{message}}",
     "GENERIC": "خطا در انجام عملیات: {{message}}"
   },
   "updates": {
     "sectionTitle": "بروزرسانی برنامه",
-    "bannerTitle": "نسخه جدید Easy-Proxy v{{version}} منتشر شد",
+    "bannerTitle": "نسخه جدید EasyRoute v{{version}} منتشر شد",
     "modeSilentBadge": "آپدیت بدون UAC از طریق سرویس",
     "modeUacBadge": "نیاز به تایید UAC",
     "checkNowBtn": "بررسی آپدیت",
@@ -332,7 +332,7 @@
     "phaseDownloadingBytes": "در حال دانلود آپدیت ({{downloaded}})...",
     "phaseVerifying": "در حال بررسی امضای رمزنگاری Minisign...",
     "phaseStaging": "در حال آماده‌سازی نصاب تاییدشده...",
-    "phaseLaunching": "در حال نصب آپدیت و اجرای مجدد Easy-Proxy..."
+    "phaseLaunching": "در حال نصب آپدیت و اجرای مجدد EasyRoute..."
   },
   "health": {
     "ok": "{{ms}} ms",
@@ -393,7 +393,7 @@
     "clientsNodeTitle": "کلاینت‌های هات‌اسپات",
     "clientsNodeSubtitle": "دستگاه‌های متصل (192.168.137.x)",
     "proxyTargetLabel": "مسیریابی ترافیک TCP کلاینت‌ها از طریق",
-    "proxyTargetHint": "وقتی روی پراکسی/زنجیره/آداپتور باشد، ترافیک TCP دستگاه‌های متصل از طریق WinDivert NETWORK_FORWARD به Easy-Proxy هدایت می‌شود.",
+    "proxyTargetHint": "وقتی روی پراکسی/زنجیره/آداپتور باشد، ترافیک TCP دستگاه‌های متصل از طریق WinDivert NETWORK_FORWARD به EasyRoute هدایت می‌شود.",
     "dnsLabel": "سرور DNS کلاینت‌ها",
     "udpPolicyLabel": "سایر ترافیک UDP",
     "udpBlock": "مسدود (حالت امن)",

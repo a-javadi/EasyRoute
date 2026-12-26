@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "Easy-Proxy",
-    "subtitle": "Per-app proxy router"
+    "name": "EasyRoute",
+    "subtitle": "Visual network router by AJ"
   },
   "status": {
     "stopped": "Stopped",
@@ -9,9 +9,9 @@
     "running": "Running",
     "error": "Error",
     "serviceMode": "Service mode",
-    "serviceModeTooltip": "Connected to Easy-Proxy background Windows service (non-admin UI)",
+    "serviceModeTooltip": "Connected to EasyRoute background Windows service (non-admin UI)",
     "helperMode": "Helper mode",
-    "helperModeTooltip": "Connected to elevated Easy-Proxy helper process (non-admin UI)"
+    "helperModeTooltip": "Connected to elevated EasyRoute helper process (non-admin UI)"
   },
   "actions": {
     "start": "Start",
@@ -52,7 +52,7 @@
     "directTitle": "System Default",
     "directSubtitle": "Direct · Bypass proxy (auto NIC)",
     "directBadge": "Auto OS",
-    "directTooltip": "Traffic bypasses the Easy-Proxy relay and follows Windows' active default route (auto failover across Wi-Fi, Ethernet, and VPN). To bypass proxies while pinning to one specific NIC, connect directly to that adapter.",
+    "directTooltip": "Traffic bypasses the EasyRoute relay and follows Windows' active default route (auto failover across Wi-Fi, Ethernet, and VPN). To bypass proxies while pinning to one specific NIC, connect directly to that adapter.",
     "blockTitle": "Block",
     "blockSubtitle": "Reject outbound TCP",
     "includeChildren": "Include child processes",
@@ -199,7 +199,7 @@
     "inheritedLabel": "Inherited"
   },
   "stopConfirm": {
-    "title": "Stop Easy-Proxy engine?",
+    "title": "Stop EasyRoute engine?",
     "message": "Active proxied connections will be reset. New connections will immediately go direct."
   },
   "settings": {
@@ -217,8 +217,8 @@
     "themeSystem": "System",
     "themeLight": "Light",
     "themeDark": "Dark",
-    "autostartWithWindows": "Start Easy-Proxy automatically with Windows",
-    "autostartAdminHint": "Launches Easy-Proxy on Windows logon for your user account without a UAC prompt.",
+    "autostartWithWindows": "Start EasyRoute automatically with Windows",
+    "autostartAdminHint": "Launches EasyRoute on Windows logon for your user account without a UAC prompt.",
     "startOnLaunch": "Start engine automatically on launch",
     "minimizeToTray": "Minimize to system tray when closing window",
     "autoCheckUpdates": "Check for updates automatically on launch",
@@ -247,22 +247,22 @@
     "importSuccess": "Configuration imported. Re-enter proxy passwords if needed.",
     "configPath": "Config file",
     "logsDir": "Logs folder",
-    "udpNotice": "Note: Easy-Proxy routes outbound TCP only. UDP/DNS traffic is not proxied (QUIC blocking prevents browser leaks)."
+    "udpNotice": "Note: EasyRoute routes outbound TCP only. UDP/DNS traffic is not proxied (QUIC blocking prevents browser leaks)."
   },
   "banners": {
     "notElevatedTitle": "Administrator privileges required",
-    "notElevatedBody": "Easy-Proxy needs Administrator rights to load the WinDivert packet driver and route application traffic.",
+    "notElevatedBody": "EasyRoute needs Administrator rights to load the WinDivert packet driver and route application traffic.",
     "serviceDisconnectedTitle": "Privileged service is not running",
-    "serviceDisconnectedBody": "Start the Easy-Proxy background service or elevated helper to route application traffic without running the UI as Administrator.",
+    "serviceDisconnectedBody": "Start the EasyRoute background service or elevated helper to route application traffic without running the UI as Administrator.",
     "driverFailedTitle": "Packet driver could not be started",
     "driverFailedBody": "WinDivert failed to load. Review the troubleshooting steps below or inspect the log files:",
     "driverHintAntivirus": "Antivirus or endpoint security may be blocking WinDivert64.sys — add an exclusion if needed.",
-    "driverHintFiles": "Ensure WinDivert.dll and WinDivert64.sys sit next to the Easy-Proxy executable.",
+    "driverHintFiles": "Ensure WinDivert.dll and WinDivert64.sys sit next to the EasyRoute executable.",
     "driverHintOs": "Verify Windows 10/11 x64 compatibility and check Memory Integrity (HVCI) settings.",
     "firewallTitle": "Windows Firewall may be blocking reflected connections",
-    "firewallBody": "Allow Easy-Proxy inbound TCP in Windows Defender Firewall so locally redirected traffic can reach the relay.",
+    "firewallBody": "Allow EasyRoute inbound TCP in Windows Defender Firewall so locally redirected traffic can reach the relay.",
     "firewallAllowedTitle": "Windows Firewall rule added",
-    "firewallAllowedBody": "Easy-Proxy is now allowed for local inbound TCP relay connections.",
+    "firewallAllowedBody": "EasyRoute is now allowed for local inbound TCP relay connections.",
     "watchdogTitle": "Engine watchdog triggered",
     "watchdogBody": "Packet processing stalled and was stopped safely to protect your internet connection.",
     "configRecovered": "Configuration was restored automatically from backup (.bak).",
@@ -285,24 +285,24 @@
     "UAC_CANCELLED": "Administrator elevation prompt was cancelled.",
     "UNSUPPORTED_OS": "This feature is only supported on Windows.",
     "AUTOSTART_FAILED": "Could not update the Windows startup scheduled task.",
-    "FIREWALL_RULE_FAILED": "Could not update the Windows Firewall rule. Ensure Easy-Proxy is running as Administrator.",
-    "INVALID_CONFIG_FILE": "The selected file is not a valid Easy-Proxy configuration.",
-    "UNSUPPORTED_CONFIG_VERSION": "The configuration file version is not supported by this version of Easy-Proxy.",
+    "FIREWALL_RULE_FAILED": "Could not update the Windows Firewall rule. Ensure EasyRoute is running as Administrator.",
+    "INVALID_CONFIG_FILE": "The selected file is not a valid EasyRoute configuration.",
+    "UNSUPPORTED_CONFIG_VERSION": "The configuration file version is not supported by this version of EasyRoute.",
     "CONFIG_IMPORT_FAILED": "Could not import the selected configuration file.",
     "CONFIG_EXPORT_FAILED": "Could not export the configuration file.",
     "INVALID_EXE_PATH": "The selected executable path is invalid.",
     "PROCESS_LIST_FAILED": "Could not list running Windows processes.",
     "ICON_EXTRACT_FAILED": "Could not extract the application icon.",
     "DIALOG_CANCELLED": "File selection was cancelled.",
-    "RELAUNCH_FAILED": "Could not relaunch Easy-Proxy with Administrator privileges.",
-    "IMPORT_CONFIG_INVALID": "The selected file is not a valid Easy-Proxy configuration.",
+    "RELAUNCH_FAILED": "Could not relaunch EasyRoute with Administrator privileges.",
+    "IMPORT_CONFIG_INVALID": "The selected file is not a valid EasyRoute configuration.",
     "OPEN_LOGS_FAILED": "Could not open the logs folder.",
     "APP_NOT_FOUND": "The selected parent application was not found.",
     "PROXY_NOT_FOUND": "The selected proxy destination was not found.",
     "CHILD_RULE_NOT_FOUND": "The selected child override rule was not found.",
     "SERVICE_BINARY_NOT_FOUND": "Could not find easy-proxy-service.exe next to the application.",
     "SERVICE_CONNECT_TIMEOUT": "Timed out waiting for the privileged service to connect.",
-    "SERVICE_START_FAILED": "Could not start the Easy-Proxy privileged service.",
+    "SERVICE_START_FAILED": "Could not start the EasyRoute privileged service.",
     "SERVICE_TIMEOUT": "The privileged service request timed out.",
     "PIPE_DISCONNECTED": "Connection to the privileged service was lost.",
     "PROTOCOL_ERROR": "Invalid response from the privileged service.",
@@ -310,14 +310,14 @@
     "UPDATE_DOWNLOAD_FAILED": "Could not download the update installer: {{message}}",
     "UPDATE_SIGNATURE_INVALID": "Update signature verification failed. The download was rejected for your safety.",
     "UPDATE_UNTRUSTED_URL": "Update download URL was rejected because it is not on official GitHub Releases.",
-    "UPDATE_ALREADY_LATEST": "You are already running the latest version of Easy-Proxy.",
+    "UPDATE_ALREADY_LATEST": "You are already running the latest version of EasyRoute.",
     "UPDATE_STAGE_FAILED": "Could not stage the verified update installer: {{message}}",
     "UPDATE_INSTALL_FAILED": "Could not launch the update installer: {{message}}",
     "GENERIC": "Operation failed: {{message}}"
   },
   "updates": {
     "sectionTitle": "Updates",
-    "bannerTitle": "Easy-Proxy v{{version}} is available",
+    "bannerTitle": "EasyRoute v{{version}} is available",
     "modeSilentBadge": "No-UAC update via Service",
     "modeUacBadge": "UAC prompt required",
     "checkNowBtn": "Check for updates",
@@ -332,7 +332,7 @@
     "phaseDownloadingBytes": "Downloading update ({{downloaded}})...",
     "phaseVerifying": "Verifying Minisign cryptographic signature...",
     "phaseStaging": "Preparing verified installer...",
-    "phaseLaunching": "Installing update and restarting Easy-Proxy..."
+    "phaseLaunching": "Installing update and restarting EasyRoute..."
   },
   "health": {
     "ok": "{{ms}} ms",
@@ -393,7 +393,7 @@
     "clientsNodeTitle": "Hotspot Clients",
     "clientsNodeSubtitle": "Forwarded devices (192.168.137.x)",
     "proxyTargetLabel": "Route client TCP traffic via",
-    "proxyTargetHint": "When set to a Proxy/Chain/Adapter, forwarded Hotspot TCP traffic is intercepted via WinDivert NETWORK_FORWARD and routed through Easy-Proxy.",
+    "proxyTargetHint": "When set to a Proxy/Chain/Adapter, forwarded Hotspot TCP traffic is intercepted via WinDivert NETWORK_FORWARD and routed through EasyRoute.",
     "dnsLabel": "Client DNS server",
     "udpPolicyLabel": "Other UDP traffic",
     "udpBlock": "Block (fail-closed)",

@@ -1255,7 +1255,7 @@ function CanvasInner({
       draggable: false,
       data: {
         status: hotspotStatus,
-        ssid: config.hotspot?.ssid ?? hotspotStatus?.ssid ?? 'Easy-Proxy-AP',
+        ssid: config.hotspot?.ssid ?? hotspotStatus?.ssid ?? 'EasyRoute-AP',
         sourceAdapterName: hotspotSourceAdapter?.name ?? hotspotSourceId,
         uiDir,
         onOpenHotspot,
