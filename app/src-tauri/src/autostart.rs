@@ -11,10 +11,10 @@ pub const TASK_NAME: &str = "Easy-Proxy";
 const LEGACY_TASK_NAME: &str = "AppRoute";
 
 #[cfg(windows)]
-pub use imp::{is_enabled, set_enabled};
+pub use imp::{is_enabled, refresh_if_enabled, set_enabled};
 
 #[cfg(not(windows))]
-pub use stub::{is_enabled, set_enabled};
+pub use stub::{is_enabled, refresh_if_enabled, set_enabled};
 
 /// Formats the `/TR` argument value for `schtasks.exe` so executable paths with
 /// spaces are wrapped in literal quotes (`"\"<exe>\""` on the process command line).
@@ -56,6 +56,14 @@ mod imp {
             create_task()
         } else {
             delete_task()
+        }
+    }
+
+    /// If the autostart Scheduled Task already exists, refreshes its `/TR` executable path
+    /// to the current binary (self-healing across `Easy-Proxy` -> `EasyRoute` upgrades).
+    pub fn refresh_if_enabled() {
+        if is_enabled() {
+            let _ = create_task();
         }
     }
 
@@ -125,6 +133,8 @@ mod stub {
             "Autostart is only supported on Windows.",
         ))
     }
+
+    pub fn refresh_if_enabled() {}
 }
 
 #[cfg(test)]

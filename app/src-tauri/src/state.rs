@@ -1293,12 +1293,17 @@ fn spawn_user_session_relauncher(installer_pid: Option<u32>) {
     let escaped_exe = exe_path.replace('\'', "''");
     let wait_snippet = match installer_pid {
         Some(pid) => format!(
-            "$p = Get-Process -Id {pid} -ErrorAction SilentlyContinue; if ($p) {{ $p.WaitForExit(120000) | Out-Null }}"
+            "for ($i = 0; $i -lt 240; $i++) {{ if (-not (Get-Process -Id {pid} -ErrorAction SilentlyContinue)) {{ break }}; Start-Sleep -Milliseconds 500 }}"
         ),
         None => "Start-Sleep -Seconds 5".to_string(),
     };
+    let fallback_exe = std::env::var("ProgramW6432")
+        .or_else(|_| std::env::var("ProgramFiles"))
+        .unwrap_or_else(|_| r"C:\Program Files".to_string())
+        + r"\EasyRoute\EasyRoute.exe";
+    let escaped_fallback = fallback_exe.replace('\'', "''");
     let script = format!(
-        "{wait_snippet}; Start-Sleep -Milliseconds 1200; if (Test-Path -LiteralPath '{escaped_exe}') {{ Start-Process -FilePath '{escaped_exe}' }}"
+        "{wait_snippet}; Start-Sleep -Milliseconds 1500; if (Test-Path -LiteralPath '{escaped_exe}') {{ Start-Process -FilePath '{escaped_exe}' }} elseif (Test-Path -LiteralPath '{escaped_fallback}') {{ Start-Process -FilePath '{escaped_fallback}' }}"
     );
 
     let sys_root = std::env::var_os("SystemRoot")

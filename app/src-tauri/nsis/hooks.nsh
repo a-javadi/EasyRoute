@@ -76,6 +76,84 @@
   Pop $0
   nsExec::ExecToLog '"$SYSDIR\sc.exe" start EasyProxyService'
   Pop $0
+
+  ; --- Legacy Easy-Proxy -> EasyRoute migration (shortcuts, directory, Uninstall key, autostart) ---
+  ; Note: shell.nsh macros (`UnpinShortcut`, `SetLnkAppUserModelId`) clobber `$0..$5`,
+  ; so use `$R8` / `$R9` across macro calls.
+  StrCpy $R9 0
+  SetShellVarContext all
+
+  ${If} ${FileExists} "$SMPROGRAMS\Easy-Proxy.lnk"
+    !insertmacro UnpinShortcut "$SMPROGRAMS\Easy-Proxy.lnk"
+    Delete "$SMPROGRAMS\Easy-Proxy.lnk"
+  ${EndIf}
+  ${If} $NoShortcutMode <> 1
+  ${AndIfNot} ${FileExists} "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+    CreateShortcut "$SMPROGRAMS\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+  ${EndIf}
+
+  ${If} ${FileExists} "$DESKTOP\Easy-Proxy.lnk"
+    StrCpy $R9 1
+    !insertmacro UnpinShortcut "$DESKTOP\Easy-Proxy.lnk"
+    Delete "$DESKTOP\Easy-Proxy.lnk"
+  ${EndIf}
+
+  SetShellVarContext current
+  ${If} ${FileExists} "$SMPROGRAMS\Easy-Proxy.lnk"
+    !insertmacro UnpinShortcut "$SMPROGRAMS\Easy-Proxy.lnk"
+    Delete "$SMPROGRAMS\Easy-Proxy.lnk"
+  ${EndIf}
+  ${If} ${FileExists} "$DESKTOP\Easy-Proxy.lnk"
+    StrCpy $R9 1
+    !insertmacro UnpinShortcut "$DESKTOP\Easy-Proxy.lnk"
+    Delete "$DESKTOP\Easy-Proxy.lnk"
+  ${EndIf}
+  SetShellVarContext all
+
+  ${If} $R9 = 1
+  ${AndIf} $NoShortcutMode <> 1
+  ${AndIfNot} ${FileExists} "$DESKTOP\${PRODUCTNAME}.lnk"
+    CreateShortcut "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    !insertmacro SetLnkAppUserModelId "$DESKTOP\${PRODUCTNAME}.lnk"
+  ${EndIf}
+
+  ; Remove legacy Easy-Proxy files (never invoke old uninstall.exe and never use `RMDir /r`,
+  ; because old uninstall.exe deletes EasyProxyService and AllowedUserSid).
+  SetRegView 64
+  ReadRegStr $R8 HKLM "Software\Easy-Proxy\Easy-Proxy" ""
+  ${If} $R8 != ""
+  ${AndIf} $R8 != "$INSTDIR"
+    Delete "$R8\Easy-Proxy.exe"
+    Delete "$R8\easy-proxy-service.exe"
+    Delete "$R8\WinDivert.dll"
+    Delete "$R8\WinDivert64.sys"
+    Delete "$R8\WinDivert-LICENSE.txt"
+    Delete "$R8\uninstall.exe"
+    RMDir "$R8"
+  ${EndIf}
+
+  ${If} "$PROGRAMFILES64\Easy-Proxy" != "$INSTDIR"
+    Delete "$PROGRAMFILES64\Easy-Proxy\Easy-Proxy.exe"
+    Delete "$PROGRAMFILES64\Easy-Proxy\easy-proxy-service.exe"
+    Delete "$PROGRAMFILES64\Easy-Proxy\WinDivert.dll"
+    Delete "$PROGRAMFILES64\Easy-Proxy\WinDivert64.sys"
+    Delete "$PROGRAMFILES64\Easy-Proxy\WinDivert-LICENSE.txt"
+    Delete "$PROGRAMFILES64\Easy-Proxy\uninstall.exe"
+    RMDir "$PROGRAMFILES64\Easy-Proxy"
+  ${EndIf}
+
+  ; Remove stale Easy-Proxy Add/Remove Programs & product subkeys while preserving
+  ; parent `HKLM\Software\Easy-Proxy` (`AllowedUserSid`).
+  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Easy-Proxy"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Easy-Proxy"
+  DeleteRegKey HKLM "Software\Easy-Proxy\Easy-Proxy"
+  DeleteRegKey HKCU "Software\Easy-Proxy\Easy-Proxy"
+
+  ; Repoint any existing Easy-Proxy logon Scheduled Task to EasyRoute.exe while preserving user principal.
+  System::Call 'Kernel32::SetEnvironmentVariable(t "EP_NEW_EXE", t "$INSTDIR\${MAINBINARYNAME}.exe")'
+  nsExec::ExecToLog `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$t = Get-ScheduledTask -TaskName 'Easy-Proxy' -ErrorAction SilentlyContinue; if ($$t -and $$env:EP_NEW_EXE) { Set-ScheduledTask -TaskName $$t.TaskName -TaskPath $$t.TaskPath -Action (New-ScheduledTaskAction -Execute $$env:EP_NEW_EXE) -ErrorAction SilentlyContinue | Out-Null }"`
+  Pop $0
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL

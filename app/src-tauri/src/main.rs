@@ -135,6 +135,7 @@ fn main() {
 
             spawn_event_bridge(handle, Arc::clone(&state_for_setup), tray);
             tauri::async_runtime::spawn(Arc::clone(&state_for_setup).run_health_check_loop());
+            tauri::async_runtime::spawn_blocking(crate::autostart::refresh_if_enabled);
 
             // Respect `start_engine_on_launch` when connected to a privileged service or elevated.
             let cfg = state_for_setup.current_config();
