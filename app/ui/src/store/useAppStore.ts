@@ -16,6 +16,7 @@ import {
   type DnsHealth,
   type DnsServerInput,
   type EngineStatus,
+  type GraphIssue,
   type HotspotConfig,
   type HotspotStatus,
   type NetworkAdapterInfo,
@@ -62,6 +63,7 @@ interface AppStore {
   childTreeByApp: Record<string, ChildProcessNode[]>;
   networkAdapters: NetworkAdapterInfo[];
   loadingAdapters: boolean;
+  graphIssues: GraphIssue[];
   proxyHealth: Record<string, ProxyHealth>;
   testingProxyIds: Record<string, boolean>;
   testingAllProxies: boolean;
@@ -122,6 +124,7 @@ interface AppStore {
   setProxyUpstream: (proxyId: string, upstreamProxyId: string | null) => Promise<void>;
   deleteProxy: (id: string, mode: DeleteProxyMode) => Promise<void>;
   refreshNetworkAdapters: () => Promise<void>;
+  refreshGraphReport: () => Promise<void>;
   testProxy: (id: string) => Promise<ProxyHealth | null>;
   testAllProxies: () => Promise<Record<string, ProxyHealth> | null>;
 
@@ -268,6 +271,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   childTreeByApp: {},
   networkAdapters: [],
   loadingAdapters: false,
+  graphIssues: [],
   proxyHealth: {},
   testingProxyIds: {},
   testingAllProxies: false,
@@ -332,6 +336,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       autostartEnabled: boot.autostart_enabled ?? config.settings.autostart_with_windows ?? false,
       proxyHealth: boot.proxy_health ?? {},
       networkAdapters: boot.network_adapters ?? [],
+      graphIssues: boot.graph_report?.issues ?? [],
       banners: initialBanners,
     });
 
@@ -1013,6 +1018,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
       // Non-fatal: keep last known adapter list
     } finally {
       set({ loadingAdapters: false });
+    }
+  },
+
+  async refreshGraphReport() {
+    try {
+      const report = await api.getGraphReport();
+      set({ graphIssues: report.issues ?? [] });
+    } catch {
+      // Non-fatal: keep last known graph report
     }
   },
 

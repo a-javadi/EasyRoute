@@ -302,7 +302,7 @@ pub fn analyze_routing_graph(cfg: &Config, adapters: &[NetworkAdapterInfo]) -> G
                         severity: GraphSeverity::Warning,
                         code: GraphIssueCode::VirtualAdapterBound,
                         message: format!(
-                            "Proxy `{}` is bound to virtual/TUN adapter `{}`. Ensure that adapter's core does not route back through Easy-Proxy.",
+                            "Proxy `{}` is bound to virtual/TUN adapter `{}`. Ensure that adapter's core does not route back through EasyRoute.",
                             proxy.name, info.name
                         ),
                         path: vec![format!("proxy:{}", proxy.name), format!("adapter:{}", info.name)],

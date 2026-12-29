@@ -189,6 +189,7 @@ fn main() {
             commands::start_hotspot,
             commands::stop_hotspot,
             commands::list_network_adapters,
+            commands::get_graph_report,
             commands::set_app_children,
             commands::get_app_children_tree,
             commands::set_child_rule,

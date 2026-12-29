@@ -9,8 +9,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pb_core::{
-    clean_exe_path, normalize_exe_path, AppChildGroup, AppEntry, ChildRule, Config, ConfigError,
-    EngineStatus, NetworkAdapterInfo, Proxy, ProxyHealth, ProxyKind, Target,
+    analyze_routing_graph, clean_exe_path, normalize_exe_path, AppChildGroup, AppEntry, ChildRule,
+    Config, ConfigError, EngineStatus, GraphReport, NetworkAdapterInfo, Proxy, ProxyHealth,
+    ProxyKind, Target,
 };
 use pb_procinfo::{
     extract_exe_icon_data_url, is_elevated, list_grouped_processes,
@@ -100,6 +101,7 @@ pub struct BootstrapInfo {
     pub autostart_enabled: bool,
     pub proxy_health: HashMap<Uuid, ProxyHealth>,
     pub network_adapters: Vec<NetworkAdapterInfo>,
+    pub graph_report: GraphReport,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -263,9 +265,11 @@ async fn build_bootstrap_info(state: &AppState) -> Result<BootstrapInfo, Command
     let network_adapters = tokio::task::spawn_blocking(query_network_adapters)
         .await
         .unwrap_or_default();
+    let config = (*state.current_config()).clone();
+    let graph_report = analyze_routing_graph(&config, &network_adapters);
     Ok(BootstrapInfo {
         app_version: crate::state::APP_VERSION.to_string(),
-        config: (*state.current_config()).clone(),
+        config,
         status: state.status(),
         elevated: is_elevated(),
         service_connected: state.is_service_connected(),
@@ -276,6 +280,7 @@ async fn build_bootstrap_info(state: &AppState) -> Result<BootstrapInfo, Command
         autostart_enabled,
         proxy_health: state.proxy_health_map(),
         network_adapters,
+        graph_report,
     })
 }
 
@@ -284,6 +289,17 @@ pub async fn list_network_adapters() -> Result<Vec<NetworkAdapterInfo>, CommandE
     tokio::task::spawn_blocking(query_network_adapters)
         .await
         .map_err(|e| CommandError::new("INTERNAL_ERROR", e.to_string()))
+}
+
+#[tauri::command]
+pub async fn get_graph_report(
+    state: State<'_, Arc<AppState>>,
+) -> Result<GraphReport, CommandError> {
+    let cfg = (*state.current_config()).clone();
+    let adapters = tokio::task::spawn_blocking(query_network_adapters)
+        .await
+        .unwrap_or_default();
+    Ok(analyze_routing_graph(&cfg, &adapters))
 }
 
 #[tauri::command]
@@ -1786,6 +1802,7 @@ mod tests {
             autostart_enabled: true,
             proxy_health,
             network_adapters: Vec::new(),
+            graph_report: GraphReport::default(),
         };
 
         let val = serde_json::to_value(&info).unwrap();
@@ -1798,6 +1815,7 @@ mod tests {
         );
         assert_eq!(val["autostart_enabled"], true);
         assert!(val["proxy_health"][proxy_id.to_string()].is_object());
+        assert!(val["graph_report"]["issues"].is_array());
         assert_eq!(val["config"]["settings"]["minimize_to_tray"], true);
         assert_eq!(val["config"]["settings"]["health_check_interval_secs"], 60);
     }
@@ -2056,5 +2074,61 @@ mod tests {
         let _ = apply_delete_proxy(&mut cfg, p_b, DeleteProxyMode::RemoveEdges);
         assert_eq!(cfg.proxies.len(), 1);
         assert_eq!(cfg.proxies[0].upstream_proxy_id, None);
+    }
+
+    #[test]
+    fn graph_report_surfaces_virtual_adapter_and_blocked_dns_warnings() {
+        use pb_core::{DnsKind, DnsServer, GraphIssueCode, NetworkAdapterKind};
+
+        let dns_id = Uuid::new_v4();
+        let proxy_id = Uuid::new_v4();
+        let mut cfg = Config::default();
+        cfg.dns_servers.push(DnsServer {
+            id: dns_id,
+            name: "BlockedDns".into(),
+            kind: DnsKind::Udp,
+            endpoint: "1.1.1.1".into(),
+            port: Some(53),
+            tls_server_name: None,
+            route_via: Target::Block,
+        });
+        cfg.proxies.push(Proxy {
+            id: proxy_id,
+            name: "TunProxy".into(),
+            kind: ProxyKind::Socks5,
+            host: "127.0.0.1".into(),
+            port: 10808,
+            username: None,
+            credential_key: None,
+            adapter_id: Some("{WINTUN-1}".into()),
+            upstream_proxy_id: None,
+            dns_server_id: Some(dns_id),
+        });
+        let adapters = vec![NetworkAdapterInfo {
+            id: "{WINTUN-1}".into(),
+            name: "HiddifyTUN".into(),
+            description: "Wintun Userspace Tunnel".into(),
+            kind: NetworkAdapterKind::Virtual,
+            is_virtual: true,
+            is_up: true,
+            if_index_v4: Some(9),
+            if_index_v6: None,
+            ipv4_addrs: vec!["172.19.0.1".into()],
+            ipv6_addrs: Vec::new(),
+            gateways: Vec::new(),
+        }];
+
+        let report = analyze_routing_graph(&cfg, &adapters);
+        assert!(report
+            .issues
+            .iter()
+            .any(|i| i.code == GraphIssueCode::VirtualAdapterBound));
+        assert!(report
+            .issues
+            .iter()
+            .any(|i| i.code == GraphIssueCode::DnsRoutedViaBlock));
+
+        let json = serde_json::to_value(&report).unwrap();
+        assert!(json["issues"].as_array().unwrap().len() >= 2);
     }
 }

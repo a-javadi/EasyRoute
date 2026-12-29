@@ -420,5 +420,19 @@
       "tunnel": "تونل",
       "other": "شبکه"
     }
+  },
+  "graphGuard": {
+    "warningCount": "{{count}} هشدار محافظ گراف مسیریابی",
+    "showDetails": "نمایش جزئیات",
+    "hideDetails": "بستن جزئیات",
+    "codes": {
+      "proxy_chain_cycle": "حلقه در زنجیره پراکسی",
+      "proxy_chain_too_deep": "عمق زیاد زنجیره",
+      "missing_upstream_proxy": "پراکسی بالادستی ناموجود",
+      "dns_bootstrap_loop": "حلقه بوت‌استرپ DNS",
+      "virtual_adapter_bound": "اتصال به آداپتور مجازی/TUN",
+      "dns_routed_via_block": "مسیر DNS روی Block",
+      "dns_default_bootstrap_risk": "ریسک بوت‌استرپ DNS"
+    }
   }
 }

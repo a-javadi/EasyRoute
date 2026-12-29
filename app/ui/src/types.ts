@@ -211,6 +211,28 @@ export interface StatsSnapshot {
 
 export type ServiceMode = 'service' | 'helper' | 'in_process';
 
+export type GraphSeverity = 'error' | 'warning';
+
+export type GraphIssueCode =
+  | 'proxy_chain_cycle'
+  | 'proxy_chain_too_deep'
+  | 'missing_upstream_proxy'
+  | 'dns_bootstrap_loop'
+  | 'virtual_adapter_bound'
+  | 'dns_routed_via_block'
+  | 'dns_default_bootstrap_risk';
+
+export interface GraphIssue {
+  severity: GraphSeverity;
+  code: GraphIssueCode;
+  message: string;
+  path?: string[];
+}
+
+export interface GraphReport {
+  issues: GraphIssue[];
+}
+
 export interface BootstrapInfo {
   app_version: string;
   config: Config;
@@ -224,6 +246,7 @@ export interface BootstrapInfo {
   autostart_enabled: boolean;
   proxy_health: Record<string, ProxyHealth>;
   network_adapters: NetworkAdapterInfo[];
+  graph_report?: GraphReport;
 }
 
 export interface ProxyInput {

@@ -11,6 +11,7 @@ import type {
   DnsHealth,
   DnsServerInput,
   EngineStatus,
+  GraphReport,
   HotspotConfig,
   HotspotStatus,
   NetworkAdapterInfo,
@@ -109,9 +110,17 @@ export const api = {
         autostart_enabled: false,
         proxy_health: {},
         network_adapters: DEFAULT_PREVIEW_ADAPTERS,
+        graph_report: { issues: [] },
       };
     }
     return invoke<BootstrapInfo>('get_bootstrap');
+  },
+
+  async getGraphReport(): Promise<GraphReport> {
+    if (!isTauriRuntime()) {
+      return { issues: [] };
+    }
+    return invoke<GraphReport>('get_graph_report');
   },
 
   async listNetworkAdapters(): Promise<NetworkAdapterInfo[]> {

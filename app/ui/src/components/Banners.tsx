@@ -65,6 +65,7 @@ export function Banners() {
   const startEngine = useAppStore((s) => s.startEngine);
   const openLogsFolder = useAppStore((s) => s.openLogsFolder);
   const ensureFirewallRule = useAppStore((s) => s.ensureFirewallRule);
+  const graphIssues = useAppStore((s) => s.graphIssues);
   const updateInfo = useAppStore((s) => s.updateInfo);
   const installingUpdate = useAppStore((s) => s.installingUpdate);
   const updateProgress = useAppStore((s) => s.updateProgress);
@@ -76,10 +77,13 @@ export function Banners() {
   const [firewallBusy, setFirewallBusy] = useState(false);
   const [firewallError, setFirewallError] = useState<string | null>(null);
   const [logsError, setLogsError] = useState<string | null>(null);
+  const [graphWarningsOpen, setGraphWarningsOpen] = useState(false);
 
   const canControlEngine = elevated || serviceConnected;
   const showUpdateBanner = Boolean(updateInfo?.available && !updateBannerDismissed);
-  if (canControlEngine && banners.length === 0 && !showUpdateBanner) return null;
+  if (canControlEngine && banners.length === 0 && !showUpdateBanner && graphIssues.length === 0) {
+    return null;
+  }
 
   const progressMeta = installingUpdate ? describeUpdateProgress(updateProgress, t) : null;
 
@@ -379,6 +383,94 @@ export function Banners() {
           </div>
         );
       })}
+
+      {graphIssues.length > 0 && (() => {
+        const hasError = graphIssues.some((issue) => issue.severity === 'error');
+        const single = graphIssues.length === 1 ? graphIssues[0] : null;
+        return (
+          <div
+            role="status"
+            className={`rounded-xl border px-3.5 py-2 text-xs ${
+              hasError
+                ? 'border-rose-300 bg-rose-50 text-rose-950 dark:border-rose-800/80 dark:bg-rose-950/50 dark:text-rose-100'
+                : 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/45 dark:text-amber-100'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <AlertTriangle
+                  className={`h-4 w-4 shrink-0 ${
+                    hasError
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-amber-600 dark:text-amber-400'
+                  }`}
+                />
+                <span className="shrink-0 font-semibold">
+                  {t('graphGuard.warningCount', { count: graphIssues.length })}
+                </span>
+                {single && !graphWarningsOpen && (
+                  <>
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                        single.severity === 'error'
+                          ? 'bg-rose-200/80 text-rose-900 dark:bg-rose-900/70 dark:text-rose-200'
+                          : 'bg-amber-200/80 text-amber-900 dark:bg-amber-900/70 dark:text-amber-200'
+                      }`}
+                    >
+                      {t(`graphGuard.codes.${single.code}`)}
+                    </span>
+                    <span className="min-w-0 truncate opacity-90">{single.message}</span>
+                  </>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setGraphWarningsOpen((v) => !v)}
+                className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                  hasError
+                    ? 'border-rose-300/80 bg-white/80 text-rose-900 hover:bg-white dark:border-rose-800 dark:bg-rose-950/70 dark:text-rose-200 dark:hover:bg-rose-900/70'
+                    : 'border-amber-300/80 bg-white/80 text-amber-900 hover:bg-white dark:border-amber-800 dark:bg-amber-950/70 dark:text-amber-200 dark:hover:bg-amber-900/70'
+                }`}
+              >
+                {graphWarningsOpen ? t('graphGuard.hideDetails') : t('graphGuard.showDetails')}
+              </button>
+            </div>
+            {graphWarningsOpen && (
+              <ul className="mt-2 space-y-1.5 border-t border-current/10 pt-2">
+                {graphIssues.map((issue, idx) => (
+                  <li
+                    key={`${issue.code}-${idx}`}
+                    className="flex flex-wrap items-start gap-2 text-[11px] leading-snug"
+                  >
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                        issue.severity === 'error'
+                          ? 'bg-rose-200/80 text-rose-900 dark:bg-rose-900/70 dark:text-rose-200'
+                          : 'bg-amber-200/80 text-amber-900 dark:bg-amber-900/70 dark:text-amber-200'
+                      }`}
+                    >
+                      {t(`graphGuard.codes.${issue.code}`)}
+                    </span>
+                    <span className="min-w-0 flex-1 opacity-95">{issue.message}</span>
+                    {issue.path && issue.path.length > 0 && (
+                      <span dir="ltr" className="flex flex-wrap items-center gap-1">
+                        {issue.path.map((segment, sIdx) => (
+                          <span
+                            key={`${segment}-${sIdx}`}
+                            className="rounded bg-white/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 ring-1 ring-slate-300/60 dark:bg-slate-900/60 dark:text-slate-200 dark:ring-slate-700"
+                          >
+                            {segment}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

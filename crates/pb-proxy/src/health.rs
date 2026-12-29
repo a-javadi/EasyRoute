@@ -11,6 +11,7 @@ use url::Url;
 use crate::{connect_via_proxy_chain, ProxyEndpoint, ProxyTarget};
 
 const SLOW_THRESHOLD_MS: u64 = 1500;
+const MAX_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Tests `endpoint` by connecting through it to `test_url` (e.g. `http://cp.cloudflare.com/generate_204`).
 pub async fn test_proxy(
@@ -77,9 +78,10 @@ pub async fn test_proxy_chain(
     };
 
     let start = Instant::now();
+    let connect_timeout = total_timeout.min(MAX_CONNECT_TIMEOUT);
     let run = async {
         let mut stream =
-            connect_via_proxy_chain(chain, &target, total_timeout, total_timeout).await?;
+            connect_via_proxy_chain(chain, &target, connect_timeout, total_timeout).await?;
         let host_hdr = if port == 80 {
             if host.contains(':') {
                 format!("[{host}]")
@@ -153,5 +155,67 @@ pub async fn test_proxy_chain(
             error: Some(format!("health check timed out after {total_timeout:?}")),
             checked_at: Utc::now(),
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pb_core::ProxyKind;
+    use tokio::net::TcpListener;
+
+    #[tokio::test]
+    async fn health_check_distinguishes_connection_refused_from_timeout() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+
+        let ep = ProxyEndpoint {
+            kind: ProxyKind::Socks5,
+            host: "127.0.0.1".into(),
+            port,
+            credentials: None,
+            outbound_bind: None,
+        };
+        let health = test_proxy(&ep, "http://127.0.0.1:80/test", Duration::from_secs(5)).await;
+        assert!(!health.ok);
+        assert_eq!(health.state, ProxyHealthState::Down);
+        let err = health.error.unwrap_or_default();
+        assert!(
+            err.contains("connection refused"),
+            "expected connection refused error, got: {err}"
+        );
+        assert!(
+            !err.contains("timed out"),
+            "did not expect timeout error, got: {err}"
+        );
+    }
+
+    #[tokio::test]
+    async fn health_check_reports_timeout_when_proxy_stalls() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let _server = tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((sock, _)) = listener.accept().await {
+                held.push(sock);
+            }
+        });
+
+        let ep = ProxyEndpoint {
+            kind: ProxyKind::Socks5,
+            host: "127.0.0.1".into(),
+            port,
+            credentials: None,
+            outbound_bind: None,
+        };
+        let health = test_proxy(&ep, "http://127.0.0.1:80/test", Duration::from_millis(300)).await;
+        assert!(!health.ok);
+        assert_eq!(health.state, ProxyHealthState::Down);
+        let err = health.error.unwrap_or_default();
+        assert!(
+            err.contains("timed out"),
+            "expected timeout error, got: {err}"
+        );
     }
 }

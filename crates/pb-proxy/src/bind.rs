@@ -76,6 +76,26 @@ impl OutboundBind {
     }
 }
 
+fn map_connect_io_error(
+    endpoint: &str,
+    connect_timeout: Duration,
+    err: std::io::Error,
+) -> ProxyError {
+    match err.kind() {
+        std::io::ErrorKind::ConnectionRefused => {
+            ProxyError::ConnectionRefused(endpoint.to_string())
+        }
+        std::io::ErrorKind::TimedOut => ProxyError::Timeout(connect_timeout),
+        std::io::ErrorKind::NetworkUnreachable | std::io::ErrorKind::HostUnreachable => {
+            ProxyError::Unreachable {
+                endpoint: endpoint.to_string(),
+                reason: err.to_string(),
+            }
+        }
+        _ => ProxyError::Io(err),
+    }
+}
+
 /// Opens a TCP connection to a host/port, optionally bound to a specific [`OutboundBind`] adapter.
 pub async fn connect_tcp_with_bind(
     host: &str,
@@ -90,9 +110,10 @@ pub async fn connect_tcp_with_bind(
 
     let Some(bind) = bind else {
         let addr = format!("{host}:{port}");
-        let stream = timeout(connect_timeout, TcpStream::connect(addr))
+        let stream = timeout(connect_timeout, TcpStream::connect(&addr))
             .await
-            .map_err(|_| ProxyError::Timeout(connect_timeout))??;
+            .map_err(|_| ProxyError::Timeout(connect_timeout))?
+            .map_err(|e| map_connect_io_error(&addr, connect_timeout, e))?;
         configure_tcp(&stream);
         return Ok(stream);
     };
@@ -147,9 +168,11 @@ pub async fn connect_socket_addr_with_bind(
     connect_timeout: Duration,
 ) -> Result<TcpStream, ProxyError> {
     let Some(bind) = bind.filter(|_| !dst.ip().is_loopback()) else {
+        let endpoint = dst.to_string();
         let stream = timeout(connect_timeout, TcpStream::connect(dst))
             .await
-            .map_err(|_| ProxyError::Timeout(connect_timeout))??;
+            .map_err(|_| ProxyError::Timeout(connect_timeout))?
+            .map_err(|e| map_connect_io_error(&endpoint, connect_timeout, e))?;
         configure_tcp(&stream);
         return Ok(stream);
     };
@@ -165,10 +188,12 @@ pub async fn connect_socket_addr_with_bind(
         )));
     }
 
+    let endpoint = dst.to_string();
     let tokio_sock = create_bound_tcp_socket(dst.is_ipv6(), bind)?;
     let stream = timeout(connect_timeout, tokio_sock.connect(dst))
         .await
-        .map_err(|_| ProxyError::Timeout(connect_timeout))??;
+        .map_err(|_| ProxyError::Timeout(connect_timeout))?
+        .map_err(|e| map_connect_io_error(&endpoint, connect_timeout, e))?;
     configure_tcp(&stream);
     Ok(stream)
 }

@@ -420,5 +420,19 @@
       "tunnel": "Tunnel",
       "other": "Network"
     }
+  },
+  "graphGuard": {
+    "warningCount": "{{count}} routing guard warning(s)",
+    "showDetails": "Show details",
+    "hideDetails": "Hide details",
+    "codes": {
+      "proxy_chain_cycle": "Proxy chain cycle",
+      "proxy_chain_too_deep": "Chain too deep",
+      "missing_upstream_proxy": "Missing upstream",
+      "dns_bootstrap_loop": "DNS bootstrap loop",
+      "virtual_adapter_bound": "Virtual / TUN adapter",
+      "dns_routed_via_block": "DNS routed to Block",
+      "dns_default_bootstrap_risk": "DNS bootstrap risk"
+    }
   }
 }

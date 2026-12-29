@@ -1,30 +1,49 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { AddAppsDialog } from './components/AddAppsDialog';
-import { AppChildrenModal } from './components/AppChildrenModal';
 import { Banners } from './components/Banners';
 import { CanvasView } from './components/CanvasView';
 import { ConnectionsDrawer } from './components/ConnectionsDrawer';
-import { DeleteProxyDialog } from './components/DeleteProxyDialog';
-import { DnsDialog } from './components/DnsDialog';
-import { HotspotDialog } from './components/HotspotDialog';
-import { ListView } from './components/ListView';
 import { Modal } from './components/Modal';
-import { ProxyDialog } from './components/ProxyDialog';
-import { SettingsDialog } from './components/SettingsDialog';
 import { TopBar } from './components/TopBar';
 import { useAppStore } from './store/useAppStore';
 import type { DnsServer, Proxy } from './types';
+
+const AddAppsDialog = lazy(() =>
+  import('./components/AddAppsDialog').then((m) => ({ default: m.AddAppsDialog })),
+);
+const AppChildrenModal = lazy(() =>
+  import('./components/AppChildrenModal').then((m) => ({ default: m.AppChildrenModal })),
+);
+const DeleteProxyDialog = lazy(() =>
+  import('./components/DeleteProxyDialog').then((m) => ({ default: m.DeleteProxyDialog })),
+);
+const DnsDialog = lazy(() =>
+  import('./components/DnsDialog').then((m) => ({ default: m.DnsDialog })),
+);
+const HotspotDialog = lazy(() =>
+  import('./components/HotspotDialog').then((m) => ({ default: m.HotspotDialog })),
+);
+const ListView = lazy(() =>
+  import('./components/ListView').then((m) => ({ default: m.ListView })),
+);
+const ProxyDialog = lazy(() =>
+  import('./components/ProxyDialog').then((m) => ({ default: m.ProxyDialog })),
+);
+const SettingsDialog = lazy(() =>
+  import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })),
+);
 
 export function App() {
   const { t } = useTranslation();
   const initialized = useAppStore((s) => s.initialized);
   const config = useAppStore((s) => s.config);
+  const networkAdapters = useAppStore((s) => s.networkAdapters);
   const viewMode = useAppStore((s) => s.viewMode);
   const initialize = useAppStore((s) => s.initialize);
   const stopEngine = useAppStore((s) => s.stopEngine);
   const refreshChildTree = useAppStore((s) => s.refreshChildTree);
+  const refreshGraphReport = useAppStore((s) => s.refreshGraphReport);
 
   const [addAppsOpen, setAddAppsOpen] = useState(false);
   const [proxyDialogOpen, setProxyDialogOpen] = useState(false);
@@ -47,6 +66,11 @@ export function App() {
       cleanup?.();
     };
   }, [initialize]);
+
+  useEffect(() => {
+    if (!initialized) return;
+    void refreshGraphReport();
+  }, [initialized, config, networkAdapters, refreshGraphReport]);
 
   const childModalApp =
     childModalAppId !== null
@@ -146,48 +170,66 @@ export function App() {
           onOpenHotspot={handleOpenHotspot}
         />
       ) : (
-        <ListView
-          expandedAppIds={expandedListAppIds}
-          onToggleExpandApp={handleToggleExpandApp}
-          onOpenAddApps={handleOpenAddApps}
-          onOpenAddProxy={handleOpenAddProxy}
-          onEditProxy={handleEditProxy}
-          onDeleteProxy={handleDeleteProxy}
-          onOpenAddDns={handleOpenAddDns}
-          onEditDns={handleEditDns}
-          onOpenHotspot={handleOpenHotspot}
-        />
+        <Suspense fallback={null}>
+          <ListView
+            expandedAppIds={expandedListAppIds}
+            onToggleExpandApp={handleToggleExpandApp}
+            onOpenAddApps={handleOpenAddApps}
+            onOpenAddProxy={handleOpenAddProxy}
+            onEditProxy={handleEditProxy}
+            onDeleteProxy={handleDeleteProxy}
+            onOpenAddDns={handleOpenAddDns}
+            onEditDns={handleEditDns}
+            onOpenHotspot={handleOpenHotspot}
+          />
+        </Suspense>
       )}
 
       <ConnectionsDrawer />
 
-      <AddAppsDialog open={addAppsOpen} onClose={() => setAddAppsOpen(false)} />
+      <Suspense fallback={null}>
+        {addAppsOpen && (
+          <AddAppsDialog open={addAppsOpen} onClose={() => setAddAppsOpen(false)} />
+        )}
 
-      <AppChildrenModal app={childModalApp} onClose={() => setChildModalAppId(null)} />
+        {childModalApp && (
+          <AppChildrenModal app={childModalApp} onClose={() => setChildModalAppId(null)} />
+        )}
 
-      <ProxyDialog
-        open={proxyDialogOpen}
-        editingProxy={editingProxy}
-        onClose={() => {
-          setProxyDialogOpen(false);
-          setEditingProxy(null);
-        }}
-      />
+        {proxyDialogOpen && (
+          <ProxyDialog
+            open={proxyDialogOpen}
+            editingProxy={editingProxy}
+            onClose={() => {
+              setProxyDialogOpen(false);
+              setEditingProxy(null);
+            }}
+          />
+        )}
 
-      <DeleteProxyDialog proxy={deletingProxy} onClose={() => setDeletingProxy(null)} />
+        {deletingProxy && (
+          <DeleteProxyDialog proxy={deletingProxy} onClose={() => setDeletingProxy(null)} />
+        )}
 
-      <DnsDialog
-        open={dnsDialogOpen}
-        editingDns={editingDns}
-        onClose={() => {
-          setDnsDialogOpen(false);
-          setEditingDns(null);
-        }}
-      />
+        {dnsDialogOpen && (
+          <DnsDialog
+            open={dnsDialogOpen}
+            editingDns={editingDns}
+            onClose={() => {
+              setDnsDialogOpen(false);
+              setEditingDns(null);
+            }}
+          />
+        )}
 
-      <HotspotDialog open={hotspotDialogOpen} onClose={() => setHotspotDialogOpen(false)} />
+        {hotspotDialogOpen && (
+          <HotspotDialog open={hotspotDialogOpen} onClose={() => setHotspotDialogOpen(false)} />
+        )}
 
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        {settingsOpen && (
+          <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        )}
+      </Suspense>
 
       <Modal
         open={stopConfirmOpen}

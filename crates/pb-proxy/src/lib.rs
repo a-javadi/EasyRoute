@@ -81,6 +81,10 @@ pub enum ProxyError {
     InvalidUrl(String),
     #[error("proxy connection timed out after {0:?}")]
     Timeout(Duration),
+    #[error("connection refused by proxy {0} (port closed or service not running)")]
+    ConnectionRefused(String),
+    #[error("proxy {endpoint} is unreachable: {reason}")]
+    Unreachable { endpoint: String, reason: String },
     #[error("proxy I/O error: {0}")]
     Io(#[from] std::io::Error),
     #[error("SOCKS5 protocol error: {0}")]
