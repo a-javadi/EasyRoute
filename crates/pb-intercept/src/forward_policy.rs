@@ -136,11 +136,29 @@ pub fn classify_hotspot_udp(
     }
 }
 
+/// Returns `true` when the Hotspot packet forwarder / local gateway DNS listener should be armed.
+pub fn hotspot_interception_needed(cfg: &pb_core::Config) -> bool {
+    cfg.hotspot.enabled
+        || cfg.hotspot.proxy_target != pb_core::Target::Direct
+        || cfg.hotspot.dns_server_id.is_some()
+}
+
 /// Builds the WinDivert `NETWORK_FORWARD` filter expression scoped strictly to `subnet`.
 pub fn build_forward_filter(subnet: Ipv4Net) -> String {
     let first_client = Ipv4Addr::from(u32::from(subnet.network()).saturating_add(2));
     let last_client = Ipv4Addr::from(u32::from(subnet.broadcast()).saturating_sub(1));
     format!("ip.SrcAddr >= {first_client} and ip.SrcAddr <= {last_client} and (tcp or udp)")
+}
+
+/// Builds the WinDivert `NETWORK` filter matching inbound `UDP/53` queries from Hotspot clients
+/// addressed to the Windows ICS gateway IP (e.g. `192.168.137.2..=254 -> 192.168.137.1:53`).
+pub fn build_hotspot_local_dns_filter(subnet: Ipv4Net) -> String {
+    let first_client = Ipv4Addr::from(u32::from(subnet.network()).saturating_add(2));
+    let last_client = Ipv4Addr::from(u32::from(subnet.broadcast()).saturating_sub(1));
+    let gw = hotspot_gateway_ip(subnet);
+    format!(
+        "inbound and ip.SrcAddr >= {first_client} and ip.SrcAddr <= {last_client} and ip.DstAddr == {gw} and udp.DstPort == 53"
+    )
 }
 
 /// Key for client -> internet forwarded packets.
@@ -394,6 +412,27 @@ mod tests {
             build_forward_filter(subnet),
             "ip.SrcAddr >= 192.168.137.2 and ip.SrcAddr <= 192.168.137.254 and (tcp or udp)"
         );
+        assert_eq!(
+            build_hotspot_local_dns_filter(subnet),
+            "inbound and ip.SrcAddr >= 192.168.137.2 and ip.SrcAddr <= 192.168.137.254 and ip.DstAddr == 192.168.137.1 and udp.DstPort == 53"
+        );
+    }
+
+    #[test]
+    fn hotspot_interception_needed_checks_enabled_proxy_and_dns() {
+        let mut cfg = pb_core::Config::default();
+        assert!(!hotspot_interception_needed(&cfg));
+
+        cfg.hotspot.enabled = true;
+        assert!(hotspot_interception_needed(&cfg));
+
+        cfg.hotspot.enabled = false;
+        cfg.hotspot.proxy_target = pb_core::Target::Proxy(uuid::Uuid::new_v4());
+        assert!(hotspot_interception_needed(&cfg));
+
+        cfg.hotspot.proxy_target = pb_core::Target::Direct;
+        cfg.hotspot.dns_server_id = Some(uuid::Uuid::new_v4());
+        assert!(hotspot_interception_needed(&cfg));
     }
 
     #[test]

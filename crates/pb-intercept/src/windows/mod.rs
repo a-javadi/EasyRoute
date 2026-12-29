@@ -146,8 +146,7 @@ struct WinDivertActiveHandle {
     shared: Arc<Shared>,
     wd_state: Arc<WatchdogState>,
     watchdog: Option<WatchdogHandle>,
-    forward_handle: Option<Arc<WinDivertHandle>>,
-    forward_thread: Option<JoinHandle<()>>,
+    forward_workers: Option<forward::ForwardWorkers>,
     sock_thread: Option<JoinHandle<()>>,
     pending_thread: Option<JoinHandle<()>>,
     net_threads: Vec<JoinHandle<()>>,
@@ -156,7 +155,7 @@ struct WinDivertActiveHandle {
 impl WinDivertActiveHandle {
     fn shutdown_inner(&mut self) {
         self.shared.stop_flag.store(true, Ordering::Release);
-        if let Some(ref fwd) = self.forward_handle {
+        if let Some(ref fwd) = self.forward_workers {
             fwd.shutdown();
         }
         self.shared.net_handle.shutdown();
@@ -165,8 +164,8 @@ impl WinDivertActiveHandle {
         if let Some(wd) = self.watchdog.take() {
             wd.stop();
         }
-        if let Some(t) = self.forward_thread.take() {
-            let _ = t.join();
+        if let Some(fwd) = self.forward_workers.take() {
+            fwd.join_and_close();
         }
         if let Some(t) = self.sock_thread.take() {
             let _ = t.join();
@@ -182,9 +181,6 @@ impl WinDivertActiveHandle {
             self.net_threads.clear();
         }
 
-        if let Some(fwd) = self.forward_handle.take() {
-            fwd.close();
-        }
         self.shared.forward_table.clear();
         self.shared.net_handle.close();
         self.shared.sock_handle.close();
@@ -335,18 +331,13 @@ impl Interceptor for WinDivertInterceptor {
             net_threads.push(t);
         }
 
-        let (forward_handle, forward_thread) =
-            match forward::maybe_start_forward_worker(Arc::clone(&shared)) {
-                Some((h, t)) => (Some(h), Some(t)),
-                None => (None, None),
-            };
+        let forward_workers = forward::maybe_start_forward_worker(Arc::clone(&shared));
 
         Ok(Box::new(WinDivertActiveHandle {
             shared,
             wd_state,
             watchdog: Some(watchdog),
-            forward_handle,
-            forward_thread,
+            forward_workers,
             sock_thread: Some(sock_thread),
             pending_thread: Some(pending_thread),
             net_threads,
@@ -676,7 +667,17 @@ fn process_outbound_packet(
                             .and_then(|(app_id, _)| app_id)
                             .and_then(|id| cfg.apps.iter().find(|a| a.id == id))
                             .and_then(|a| a.dns_server_id);
-                        if let Some(dns_id) = app_dns_id.or(cfg.settings.default_dns_id) {
+                        let adapter_override = adapter_has_dns_override(
+                            shared,
+                            &cfg,
+                            addr.network().if_idx,
+                            udp.is_ipv6,
+                        );
+                        if let Some(dns_id) = pb_core::resolve_outbound_udp53_dns(
+                            app_dns_id,
+                            adapter_override,
+                            cfg.settings.default_dns_id,
+                        ) {
                             if let Some((query_meta, payload)) = extract_udp_payload(pkt) {
                                 let query_bytes = payload.to_vec();
                                 let mut reply_addr = *addr;
@@ -1020,6 +1021,33 @@ fn dispatch_syn_with_pid(shared: &Shared, pkt: &mut [u8], addr: &mut WinDivertAd
         }
         PacketOutcome::DropOrParked => {}
     }
+}
+
+fn adapter_has_dns_override(shared: &Shared, cfg: &Config, if_idx: u32, is_ipv6: bool) -> bool {
+    if cfg.adapter_dns.is_empty() {
+        return false;
+    }
+    let mut guard = shared
+        .adapter_cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let needs_refresh = guard
+        .as_ref()
+        .is_none_or(|(ts, _)| ts.elapsed() >= Duration::from_secs(2));
+    if needs_refresh {
+        let list = pb_procinfo::list_network_adapters();
+        *guard = Some((Instant::now(), list));
+    }
+    guard.as_ref().is_some_and(|(_, list)| {
+        list.iter().any(|info| {
+            let matches_idx = if is_ipv6 {
+                info.if_index_v6 == Some(if_idx)
+            } else {
+                info.if_index_v4 == Some(if_idx)
+            };
+            matches_idx && cfg.adapter_dns.contains_key(&info.id)
+        })
+    })
 }
 
 fn adapter_can_route_ipv6(shared: &Shared, adapter_id: &str, dst: Ipv6Addr) -> bool {

@@ -17,7 +17,8 @@ use pb_core::{FlowTarget, Target};
 use tracing::{info, warn};
 
 use crate::forward_policy::{
-    build_forward_filter, classify_hotspot_udp, hotspot_client_subnet, hotspot_gateway_ip,
+    build_forward_filter, build_hotspot_local_dns_filter, classify_hotspot_udp,
+    hotspot_client_subnet, hotspot_gateway_ip, hotspot_interception_needed,
     is_bypassed_destination, is_hotspot_client_ip, rewrite_forward_client_to_relay,
     ForwardClientKey, ForwardFlowInsert, ForwardUdpAction,
 };
@@ -26,49 +27,198 @@ use crate::packet::{
     parse_ip_tcp, parse_ip_udp,
 };
 use crate::windows::windivert_ffi::{
-    WinDivertAddress, WinDivertHandle, WINDIVERT_LAYER_NETWORK_FORWARD, WINDIVERT_MTU_MAX,
-    WINDIVERT_PARAM_QUEUE_LENGTH, WINDIVERT_PARAM_QUEUE_SIZE, WINDIVERT_PARAM_QUEUE_TIME,
+    WinDivertAddress, WinDivertHandle, WINDIVERT_LAYER_NETWORK, WINDIVERT_LAYER_NETWORK_FORWARD,
+    WINDIVERT_MTU_MAX, WINDIVERT_PARAM_QUEUE_LENGTH, WINDIVERT_PARAM_QUEUE_SIZE,
+    WINDIVERT_PARAM_QUEUE_TIME,
 };
 use crate::windows::Shared;
 
-/// Starts the optional `NETWORK_FORWARD` handle + worker thread when Proxied Hotspot is enabled.
-pub(super) fn maybe_start_forward_worker(
-    shared: Arc<Shared>,
-) -> Option<(Arc<WinDivertHandle>, JoinHandle<()>)> {
+/// Background WinDivert workers owned for Proxied Hotspot forwarding and gateway DNS interception.
+pub(super) struct ForwardWorkers {
+    fwd_handle: Option<Arc<WinDivertHandle>>,
+    fwd_thread: Option<JoinHandle<()>>,
+    dns_handle: Option<Arc<WinDivertHandle>>,
+    dns_thread: Option<JoinHandle<()>>,
+}
+
+impl ForwardWorkers {
+    pub(super) fn shutdown(&self) {
+        if let Some(ref fwd) = self.fwd_handle {
+            fwd.shutdown();
+        }
+        if let Some(ref dns) = self.dns_handle {
+            dns.shutdown();
+        }
+    }
+
+    pub(super) fn join_and_close(mut self) {
+        if let Some(t) = self.fwd_thread.take() {
+            let _ = t.join();
+        }
+        if let Some(t) = self.dns_thread.take() {
+            let _ = t.join();
+        }
+        if let Some(fwd) = self.fwd_handle.take() {
+            fwd.close();
+        }
+        if let Some(dns) = self.dns_handle.take() {
+            dns.close();
+        }
+    }
+}
+
+/// Starts the optional `NETWORK_FORWARD` worker and inbound Hotspot gateway `UDP/53` DNS worker.
+pub(super) fn maybe_start_forward_worker(shared: Arc<Shared>) -> Option<ForwardWorkers> {
     let cfg = shared.live_config.load();
-    if !cfg.hotspot.enabled || cfg.hotspot.proxy_target == Target::Direct {
+    if !hotspot_interception_needed(&cfg) {
         return None;
     }
 
     let subnet = hotspot_client_subnet(None)?;
-    let filter = build_forward_filter(subnet);
-    let fwd_handle = match shared
-        .wd_lib
-        .open(&filter, WINDIVERT_LAYER_NETWORK_FORWARD, 0, 0)
-    {
-        Ok(h) => Arc::new(h),
-        Err(err) => {
-            warn!(error = %err, "failed to open WinDivert NETWORK_FORWARD handle for Proxied Hotspot");
-            shared.events.emit(pb_core::Event::Warning(format!(
-                "Could not start Proxied Hotspot packet forwarder (NETWORK_FORWARD): {err}"
-            )));
-            return None;
+
+    let (fwd_handle, fwd_thread) = {
+        let filter = build_forward_filter(subnet);
+        match shared
+            .wd_lib
+            .open(&filter, WINDIVERT_LAYER_NETWORK_FORWARD, 0, 0)
+        {
+            Ok(h) => {
+                let h = Arc::new(h);
+                let _ = h.set_param(WINDIVERT_PARAM_QUEUE_LENGTH, 2048);
+                let _ = h.set_param(WINDIVERT_PARAM_QUEUE_TIME, 1000);
+                let _ = h.set_param(WINDIVERT_PARAM_QUEUE_SIZE, 2 * 1024 * 1024);
+                info!(filter = %filter, "WinDivert NETWORK_FORWARD Proxied Hotspot worker started");
+                let shared_c = Arc::clone(&shared);
+                let handle_c = Arc::clone(&h);
+                let thread = thread::Builder::new()
+                    .name("pb-wd-forward".into())
+                    .spawn(move || forward_worker_loop(shared_c, handle_c, subnet))
+                    .ok();
+                if thread.is_some() {
+                    (Some(h), thread)
+                } else {
+                    h.close();
+                    (None, None)
+                }
+            }
+            Err(err) => {
+                warn!(error = %err, "failed to open WinDivert NETWORK_FORWARD handle for Proxied Hotspot");
+                shared.events.emit(pb_core::Event::Warning(format!(
+                    "Could not start Proxied Hotspot packet forwarder (NETWORK_FORWARD): {err}"
+                )));
+                (None, None)
+            }
         }
     };
 
-    let _ = fwd_handle.set_param(WINDIVERT_PARAM_QUEUE_LENGTH, 2048);
-    let _ = fwd_handle.set_param(WINDIVERT_PARAM_QUEUE_TIME, 1000);
-    let _ = fwd_handle.set_param(WINDIVERT_PARAM_QUEUE_SIZE, 2 * 1024 * 1024);
+    let (dns_handle, dns_thread) = if shared.dns_handler.is_some() {
+        let dns_filter = build_hotspot_local_dns_filter(subnet);
+        // Priority 10 keeps this inbound gateway-DNS filter cleanly ordered vs priority 0 outbound.
+        match shared
+            .wd_lib
+            .open(&dns_filter, WINDIVERT_LAYER_NETWORK, 10, 0)
+        {
+            Ok(h) => {
+                let h = Arc::new(h);
+                let _ = h.set_param(WINDIVERT_PARAM_QUEUE_LENGTH, 1024);
+                let _ = h.set_param(WINDIVERT_PARAM_QUEUE_TIME, 1000);
+                let _ = h.set_param(WINDIVERT_PARAM_QUEUE_SIZE, 1024 * 1024);
+                info!(filter = %dns_filter, "WinDivert Hotspot local gateway DNS worker started");
+                let shared_c = Arc::clone(&shared);
+                let handle_c = Arc::clone(&h);
+                let thread = thread::Builder::new()
+                    .name("pb-wd-hs-dns".into())
+                    .spawn(move || hotspot_local_dns_loop(shared_c, handle_c, subnet))
+                    .ok();
+                if thread.is_some() {
+                    (Some(h), thread)
+                } else {
+                    h.close();
+                    (None, None)
+                }
+            }
+            Err(err) => {
+                warn!(error = %err, "failed to open WinDivert NETWORK handle for Hotspot gateway DNS");
+                shared.events.emit(pb_core::Event::Warning(format!(
+                    "Could not start Hotspot gateway DNS interceptor: {err}"
+                )));
+                (None, None)
+            }
+        }
+    } else {
+        (None, None)
+    };
 
-    info!(filter = %filter, "WinDivert NETWORK_FORWARD Proxied Hotspot worker started");
+    if fwd_handle.is_none() && dns_handle.is_none() {
+        return None;
+    }
 
-    let handle_c = Arc::clone(&fwd_handle);
-    let thread = thread::Builder::new()
-        .name("pb-wd-forward".into())
-        .spawn(move || forward_worker_loop(shared, handle_c, subnet))
-        .ok()?;
+    Some(ForwardWorkers {
+        fwd_handle,
+        fwd_thread,
+        dns_handle,
+        dns_thread,
+    })
+}
 
-    Some((fwd_handle, thread))
+fn hotspot_local_dns_loop(shared: Arc<Shared>, dns_handle: Arc<WinDivertHandle>, subnet: Ipv4Net) {
+    let mut pkt_buf = vec![0u8; WINDIVERT_MTU_MAX];
+    let mut addrs = [WinDivertAddress::default(); 8];
+
+    while !shared.stop_flag.load(Ordering::Acquire) {
+        let Ok((recv_len, addr_count)) = dns_handle.recv_batch(&mut pkt_buf, &mut addrs) else {
+            if shared.stop_flag.load(Ordering::Acquire) {
+                break;
+            }
+            continue;
+        };
+
+        let mut offset = 0usize;
+        for addr in addrs.iter().take(addr_count) {
+            let Some(wlen) = packet_wire_len(&pkt_buf[offset..recv_len]) else {
+                break;
+            };
+            let pkt = &mut pkt_buf[offset..offset + wlen];
+            offset += wlen;
+
+            let cfg = shared.live_config.load();
+            if cfg.hotspot.enabled {
+                if let (Some(dns_id), Some(ref handler)) =
+                    (cfg.hotspot.dns_server_id, &shared.dns_handler)
+                {
+                    if let Some(udp) = parse_ip_udp(pkt) {
+                        if !udp.is_ipv6
+                            && udp.dst_port == 53
+                            && is_hotspot_client_ip(udp.src_ip, subnet)
+                        {
+                            if let Some((q_meta, payload)) = extract_udp_payload(pkt) {
+                                let query = payload.to_vec();
+                                let net_handle = Arc::clone(&shared.net_handle);
+                                let wd_lib = Arc::clone(&shared.wd_lib);
+                                let mut reply_addr = *addr;
+                                reply_addr.set_outbound(true);
+                                reply_addr.set_checksum_flags(false, false, false);
+                                handler(
+                                    dns_id,
+                                    query,
+                                    Box::new(move |resp_bytes| {
+                                        if let Some(mut resp_pkt) =
+                                            build_udp_response_packet(&q_meta, &resp_bytes)
+                                        {
+                                            wd_lib.calc_checksums(&mut resp_pkt, &mut reply_addr);
+                                            let _ = net_handle.send_one(&resp_pkt, &reply_addr);
+                                        }
+                                    }),
+                                );
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
+            let _ = dns_handle.send_one(pkt, addr);
+        }
+    }
 }
 
 fn forward_worker_loop(shared: Arc<Shared>, fwd_handle: Arc<WinDivertHandle>, subnet: Ipv4Net) {
@@ -106,6 +256,10 @@ fn handle_forwarded_packet(
     gateway_ip: std::net::Ipv4Addr,
 ) {
     let cfg = shared.live_config.load();
+    if !cfg.hotspot.enabled {
+        let _ = fwd_handle.send_one(pkt, &addr);
+        return;
+    }
     let bypass: Vec<IpNet> = cfg
         .settings
         .bypass_cidrs
@@ -221,10 +375,10 @@ fn handle_forwarded_packet(
                 if let (Some(id), Some(ref handler)) = (dns_id, &shared.dns_handler) {
                     if let Some((q_meta, payload)) = extract_udp_payload(pkt) {
                         let query = payload.to_vec();
-                        let fwd_c = Arc::clone(fwd_handle);
+                        let net_handle = Arc::clone(&shared.net_handle);
                         let wd_lib = Arc::clone(&shared.wd_lib);
                         let mut reply_addr = addr;
-                        reply_addr.set_outbound(false);
+                        reply_addr.set_outbound(true);
                         reply_addr.set_checksum_flags(false, false, false);
                         handler(
                             id,
@@ -234,7 +388,7 @@ fn handle_forwarded_packet(
                                     build_udp_response_packet(&q_meta, &resp_bytes)
                                 {
                                     wd_lib.calc_checksums(&mut resp_pkt, &mut reply_addr);
-                                    let _ = fwd_c.send_one(&resp_pkt, &reply_addr);
+                                    let _ = net_handle.send_one(&resp_pkt, &reply_addr);
                                 }
                             }),
                         );

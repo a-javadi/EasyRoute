@@ -255,7 +255,7 @@ pub async fn test_dns_server(
                     latency_ms,
                     resolved_ip: None,
                     error: Some(format!("DNS server returned RCODE {rcode}")),
-                    checked_at,
+                    checked_at: Utc::now(),
                 };
             }
             let ip = extract_first_answer_ip(&resp).map(|a| a.to_string());
@@ -264,7 +264,7 @@ pub async fn test_dns_server(
                 latency_ms,
                 resolved_ip: ip,
                 error: None,
-                checked_at,
+                checked_at: Utc::now(),
             }
         }
         Err(err) => DnsHealth {
@@ -272,7 +272,7 @@ pub async fn test_dns_server(
             latency_ms: None,
             resolved_ip: None,
             error: Some(err.to_string()),
-            checked_at,
+            checked_at: Utc::now(),
         },
     }
 }

@@ -9,7 +9,8 @@ pub mod pending;
 pub mod windows;
 
 pub use forward_policy::{
-    build_forward_filter, classify_hotspot_udp, hotspot_client_subnet, hotspot_gateway_ip,
+    build_forward_filter, build_hotspot_local_dns_filter, classify_hotspot_udp,
+    hotspot_client_subnet, hotspot_gateway_ip, hotspot_interception_needed,
     is_bypassed_destination, is_hotspot_client_ip, rewrite_forward_client_to_relay,
     rewrite_forward_relay_to_client, ForwardClientKey, ForwardFlowEntry, ForwardFlowInsert,
     ForwardFlowTable, ForwardRelayKey, ForwardUdpAction, DEFAULT_HOTSPOT_SUBNET,

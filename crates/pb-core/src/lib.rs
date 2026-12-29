@@ -27,5 +27,5 @@ pub use graph_guard::{
     GraphIssueCode, GraphReport, GraphSeverity,
 };
 pub use intercept::{Decider, Decision, InterceptCtx, InterceptHandle, Interceptor, NewConn};
-pub use rules::RuleEngine;
+pub use rules::{resolve_outbound_udp53_dns, RuleEngine};
 pub use tracker::{AppChildGroup, ChildProcessNode, ProcessKey, ProcessTracker, TrackedProc};

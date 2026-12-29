@@ -246,6 +246,26 @@ impl Decider for RuleEngine {
     }
 }
 
+/// Resolves which [`DnsServer`] (if any) should intercept an outbound `UDP/53` query:
+/// 1. Explicit per-app `app_dns_id` always wins.
+/// 2. If the egress adapter already has an explicit `adapter_dns` override, return `None`
+///    so the packet passes through to that adapter's configured DNS / local stub instead of
+///    being clobbered by `default_dns_id`.
+/// 3. Otherwise fall back to `default_dns_id`.
+pub fn resolve_outbound_udp53_dns(
+    app_dns_id: Option<Uuid>,
+    adapter_has_override: bool,
+    default_dns_id: Option<Uuid>,
+) -> Option<Uuid> {
+    if app_dns_id.is_some() {
+        return app_dns_id;
+    }
+    if adapter_has_override {
+        return None;
+    }
+    default_dns_id
+}
+
 fn is_always_direct_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => is_always_direct_v4(v4),
@@ -812,5 +832,29 @@ mod tests {
             engine.decide(&mk_conn(300, "192.168.1.1:80")),
             Decision::Direct
         );
+    }
+
+    #[test]
+    fn outbound_udp53_dns_precedence_honors_app_then_adapter_then_default() {
+        let app_dns = Uuid::new_v4();
+        let default_dns = Uuid::new_v4();
+
+        // Explicit per-app DNS always wins even when adapter override and default exist.
+        assert_eq!(
+            resolve_outbound_udp53_dns(Some(app_dns), true, Some(default_dns)),
+            Some(app_dns)
+        );
+        // Adapter override prevents default_dns_id from clobbering the adapter's DNS / stub.
+        assert_eq!(
+            resolve_outbound_udp53_dns(None, true, Some(default_dns)),
+            None
+        );
+        // Without app or adapter override, fall back to default_dns_id.
+        assert_eq!(
+            resolve_outbound_udp53_dns(None, false, Some(default_dns)),
+            Some(default_dns)
+        );
+        // Nothing configured -> pass through untouched.
+        assert_eq!(resolve_outbound_udp53_dns(None, false, None), None);
     }
 }
