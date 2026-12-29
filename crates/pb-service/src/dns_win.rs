@@ -429,6 +429,46 @@ async fn handle_tcp_stub_conn(
     let _ = timeout(DNS_TCP_IO_TIMEOUT, stream.write_all(&framed)).await;
 }
 
+/// Disables Windows `SIO_UDP_CONNRESET` on a bound UDP socket so ICMP Port Unreachable
+/// from closed/timed-out clients never causes `recv_from` to fail with `WSAECONNRESET` (10054).
+#[cfg(windows)]
+fn disable_udp_connreset(sock: &UdpSocket) {
+    use std::os::windows::io::AsRawSocket;
+    use windows::Win32::Networking::WinSock::{WSAIoctl, SOCKET, SOCKET_ERROR};
+
+    const SIO_UDP_CONNRESET: u32 = 0x9800_000C; // IOC_IN | IOC_VENDOR | 12
+    let mut enable: i32 = 0; // FALSE
+    let mut bytes_returned: u32 = 0;
+    // SAFETY: `sock` is a valid bound WinSock UDP handle; input buffer holds `i32` (4 bytes)
+    // and `bytes_returned` is a valid writable `u32`.
+    let rc = unsafe {
+        WSAIoctl(
+            SOCKET(sock.as_raw_socket() as usize),
+            SIO_UDP_CONNRESET,
+            Some((&mut enable as *mut i32).cast()),
+            std::mem::size_of::<i32>() as u32,
+            None,
+            0,
+            &mut bytes_returned,
+            None,
+            None,
+        )
+    };
+    if rc == SOCKET_ERROR {
+        warn!("WSAIoctl(SIO_UDP_CONNRESET=FALSE) failed on local DNS UDP stub");
+    }
+}
+
+/// Returns `true` for transient UDP `recv_from` errors that should be ignored immediately.
+fn is_ignorable_udp_recv_error(err: &std::io::Error) -> bool {
+    matches!(
+        err.kind(),
+        std::io::ErrorKind::ConnectionReset
+            | std::io::ErrorKind::WouldBlock
+            | std::io::ErrorKind::Interrupted
+    ) || matches!(err.raw_os_error(), Some(10054 | 10040)) // WSAECONNRESET | WSAEMSGSIZE
+}
+
 /// Binds and spawns a dual UDP + TCP DNS stub sharing the same loopback IP and port.
 pub(crate) async fn spawn_dns_stub_on(
     bind_addr: SocketAddr,
@@ -437,6 +477,8 @@ pub(crate) async fn spawn_dns_stub_on(
     credentials: Arc<dyn CredentialStore>,
 ) -> std::io::Result<(SocketAddr, watch::Sender<bool>, Vec<JoinHandle<()>>)> {
     let udp_sock = Arc::new(UdpSocket::bind(bind_addr).await?);
+    #[cfg(windows)]
+    disable_udp_connreset(&udp_sock);
     let actual_addr = udp_sock.local_addr()?;
     let tcp_listener = TcpListener::bind(actual_addr).await?;
 
@@ -455,7 +497,17 @@ pub(crate) async fn spawn_dns_stub_on(
                     if *rx.borrow() { break; }
                 }
                 res = udp_sock.recv_from(&mut buf) => {
-                    let Ok((n, peer)) = res else { break };
+                    let (n, peer) = match res {
+                        Ok(pair) => pair,
+                        Err(err) => {
+                            if is_ignorable_udp_recv_error(&err) {
+                                continue;
+                            }
+                            warn!(error = %err, "transient error on local DNS UDP stub; continuing");
+                            tokio::time::sleep(Duration::from_millis(25)).await;
+                            continue;
+                        }
+                    };
                     let query = buf[..n].to_vec();
                     let sock_c = Arc::clone(&udp_sock);
                     let dns_now = server_udp.load_full();
@@ -478,7 +530,14 @@ pub(crate) async fn spawn_dns_stub_on(
                     if *rx.borrow() { break; }
                 }
                 res = tcp_listener.accept() => {
-                    let Ok((stream, _peer)) = res else { break };
+                    let (stream, _peer) = match res {
+                        Ok(pair) => pair,
+                        Err(err) => {
+                            warn!(error = %err, "transient error on local DNS TCP stub; continuing");
+                            tokio::time::sleep(Duration::from_millis(25)).await;
+                            continue;
+                        }
+                    };
                     let server_c = Arc::clone(&server);
                     let cfg_c = Arc::clone(&cfg);
                     let creds_c = Arc::clone(&credentials);
@@ -691,6 +750,53 @@ mod tests {
             .unwrap();
         assert_eq!(&resp[..2], &0x5678u16.to_be_bytes());
         assert_eq!(get_rcode(&resp), Some(RCODE_REFUSED));
+
+        let _ = shutdown.send(true);
+        for task in tasks {
+            task.abort();
+        }
+    }
+
+    #[tokio::test]
+    async fn local_udp_stub_survives_closed_client_socket() {
+        let server = Arc::new(ArcSwap::from_pointee(DnsServer {
+            id: Uuid::new_v4(),
+            name: "Blocked".into(),
+            kind: DnsKind::Tcp,
+            endpoint: "127.0.0.1".into(),
+            port: Some(53),
+            tls_server_name: None,
+            route_via: Target::Block,
+        }));
+        let cfg = Arc::new(ArcSwap::from_pointee(Config::default()));
+        let creds: Arc<dyn CredentialStore> = Arc::new(ServiceCredentials::new());
+
+        let (addr, shutdown, tasks) =
+            spawn_dns_stub_on("127.0.0.1:0".parse().unwrap(), server, cfg, creds)
+                .await
+                .unwrap();
+
+        // Fire queries from short-lived UDP sockets and close immediately to provoke ICMP
+        // Port Unreachable / WSAECONNRESET (10054) on Windows when the stub replies.
+        for i in 0..3u16 {
+            let query = build_a_query("closed-client.example", 0x3000 + i).unwrap();
+            let ephemeral = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+            ephemeral.send_to(&query, addr).await.unwrap();
+            drop(ephemeral);
+        }
+
+        tokio::time::sleep(Duration::from_millis(50)).await;
+
+        let verify_query = build_a_query("alive-check.example", 0x9999).unwrap();
+        let client = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        client.send_to(&verify_query, addr).await.unwrap();
+        let mut buf = [0u8; 512];
+        let (n, _) = timeout(Duration::from_secs(2), client.recv_from(&mut buf))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(&buf[..2], &0x9999u16.to_be_bytes());
+        assert_eq!(get_rcode(&buf[..n]), Some(RCODE_REFUSED));
 
         let _ = shutdown.send(true);
         for task in tasks {
